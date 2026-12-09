@@ -1,4 +1,4 @@
-# Course notebooks (draft)
+# Course notebooks
 
 JupyterLite site for the TU Delft Professional Education aeroacoustics and Urban Air Mobility courses.
 Learners open the notebooks in the browser from the Open edX course; nothing is installed.
@@ -14,9 +14,12 @@ Link to one notebook from the course with
 Sources: Noise Reduction material from ajohary/NRSM_TUdelft and
 ajohary/AeroacousticsNoiseReductionStrategiesPracticalExamples; UAM notebooks and data from
 saullocastro/tuduam (BSD-3-Clause), adapted to run without `git clone`.
+Computational Methods Module 2 notebooks: ported from the course files Code_to_run.txt and Code_to_run2.txt
+(same schemes, results checked against the originals to 1e-12).
 
 ## Notes for maintainers
 
 - Links inside notebook outputs (for example `IFrame(src=...)`) must be full URLs. JupyterLab rewrites relative links in outputs, which breaks them.
 - A learner who has opened a notebook keeps their own copy in their browser. Updates to a notebook here reach them only if they have not saved one yet. To ship a correction mid-run, add the notebook under a new name (for example `practical_examples_v2.ipynb`) and update the course link.
 - Packages imported inside other packages are not loaded automatically in the browser: install them in the notebook's setup cell with `%pip install`.
+- `cm/assignment_2_1_wave.ipynb` advances each Fourier mode with its 2x2 update matrix instead of time-stepping. This is exact for the periodic domain and makes small time steps instant. Known issue kept from the original code: the grid `x` has spacing L/(nelems+1) while the matrix uses h = L/nelems, so the wave speed reads low by a factor nelems/(nelems+1). Fixing it changes the answer to the 99 % wave-speed question, so it is left for the authors to decide.
