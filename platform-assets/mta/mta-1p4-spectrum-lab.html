@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectrum lab</title>
+<meta name="claude:search" content="Interactive spectrum analysis lab: a tone plus broadband noise is sampled, windowed, Fourier transformed and averaged; the result is shown as power spectral density and as level per frequency bin, with aliasing, leakage and averaging effects.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-MTA01x 2027 · 1.4 Signal processing · draft explorer (first-order physics; every assumption is in the folds). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Spectrum lab</h1>
+<p class="lead">A measured pressure signal becomes a spectrum through sampling, a window, an FFT and averaging. Each choice changes what you see. Here a tone and broadband noise are "measured" with your settings, and the result is plotted two ways: as a power spectral density (PSD) and as a level per frequency bin (SPL per bin). Watch which one stays put when you change the frequency resolution.</p>
+<p class="note"><b>Model used:</b> a synthetic signal, one pure tone plus white (flat) broadband noise, sampled at your rate and analysed with Welch's method: blocks of N samples, a window, an FFT and an average of the block spectra (no overlap). The broadband noise is band-limited to half the sampling rate. The tone passes the anti-aliasing filter only when you switch the filter off. It runs in your browser, for intuition only; all assumptions are in the folds below.</p>
+<div class="grid">
+  <div class="card" style="grid-column:span 2">
+    <h3>Spectrum</h3>
+    <svg class="fig" id="sp" style="height:360px" role="img" aria-label="PSD and SPL per bin versus frequency"></svg>
+    <div class="legend"><span><i style="background:#00a6d6"></i>PSD [dB/Hz re (20 µPa)²/Hz]</span><span><i style="background:#0c2340"></i>SPL per bin [dB re 20 µPa]</span><span><i style="background:#e03c31"></i>true tone level</span></div>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>What the analysis gives</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>From samples to spectrum, in four steps</summary>
+<ol>
+<li><b>Sample.</b> At a rate \(f_s\) you can resolve frequencies up to \(f_s/2\) (Nyquist). Anything above folds back to \(f_s - f\) unless an anti-aliasing filter removes it first.</li>
+<li><b>Block and window.</b> A block of \(N\) samples lasts \(T = N/f_s\) and gives a frequency resolution \(\Delta f = 1/T\). A Hann window reduces leakage from tones that fall between bins, at the cost of a wider peak (about 1.5 bins).</li>
+<li><b>PSD.</b> For each block, \(S_{pp}(f_k) = \dfrac{2\,|X_k|^2}{f_s \sum w_n^2}\) in Pa²/Hz, then the blocks are averaged. The random error of a broadband level falls as \(1/\sqrt{n_{avg}}\).</li>
+<li><b>Level per bin.</b> \(\mathrm{SPL}_k = 10\log_{10}\!\big(S_{pp}(f_k)\,\Delta f / p_{ref}^2\big)\). Summing all bins gives the overall level (OSPL). A tone keeps its level per bin when \(\Delta f\) changes, while its PSD peak grows as \(10\log_{10}(1/\Delta f)\). Broadband noise does the opposite.</li>
+</ol>
+</details>
+<details>
+<summary>Assumptions and limits</summary>
+<p class="small">White noise with a flat PSD from 0 to \(f_s/2\); real aeroacoustic spectra fall with frequency, but the rules are the same. One stationary tone of constant amplitude. No overlap between blocks, no detrending and no microphone response. With the Hann window a tone's energy is spread over about 1.5 bins, so its SPL per bin reads up to about 1.8 dB low (and up to 1.4 dB lower again between bins); the rectangular window keeps the peak on a bin but leaks when the tone falls between bins. Reference pressure 20 µPa.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+/* sliders: spec [{id,label,min,max,step,val,show:v=>string}] -> builds into container, returns state */
+function sliders(box,spec,S,onchange){
+  for(const c of spec){if(c.h){const h=document.createElement('h3');h.textContent=c.h;h.style.marginTop='14px';box.appendChild(h);continue}
+    S[c.id]=c.val;const l=document.createElement('label');l.htmlFor=c.id;l.innerHTML=`${c.label} <output id="o_${c.id}"></output>`;box.appendChild(l);
+    if(c.opts){const s=document.createElement('select');s.id=c.id;s.innerHTML=c.opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');s.value=c.val;box.appendChild(s);s.addEventListener('change',e=>{S[c.id]=e.target.value;clearPre();onchange()});continue}
+    const i=document.createElement('input');Object.assign(i,{type:'range',id:c.id,min:c.min,max:c.max,step:c.step,value:c.val});box.appendChild(i);
+    i.addEventListener('input',e=>{S[c.id]=+e.target.value;clearPre();onchange()})}
+  return ()=>{for(const c of spec)if(c.id){const el=$(c.id);el.value=S[c.id];$('o_'+c.id).textContent=c.show?c.show(S[c.id]):(c.opts?'':S[c.id])}};
+}
+function clearPre(){document.querySelectorAll('.pre button').forEach(x=>x.setAttribute('aria-pressed','false'))}
+function presets(box,list,S,onchange){list.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;if(p.why)b.title=p.why;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{Object.assign(S,p.v);clearPre();b.setAttribute('aria-pressed','true');onchange();if(p.why)$('why').textContent=p.why};box.appendChild(b)})}
+
+
+const S={};const PREF=2e-5;
+const refresh=sliders($('ctl'),[
+ {h:'Signal'},
+ {id:'f0',label:'Tone frequency',min:50,max:20000,step:0.5,val:1000,show:v=>fmt(v,v%1?1:0)+' Hz'},
+ {id:'L0',label:'Tone level',min:40,max:100,step:1,val:70,show:v=>v+' dB SPL'},
+ {id:'Lb',label:'Broadband PSD level',min:0,max:60,step:1,val:30,show:v=>v+' dB/Hz'},
+ {h:'Acquisition and analysis'},
+ {id:'fs',label:'Sampling rate',min:2000,max:51200,step:100,val:25600,show:v=>fmt(v/1000,1)+' kHz'},
+ {id:'aa',label:'Anti-aliasing filter',val:'on',opts:[['on','On (removes everything above fs/2)'],['off','Off for the tone (shows aliasing)']]},
+ {id:'N',label:'Block length N',val:'1024',opts:[256,512,1024,2048,4096,8192].map(n=>[String(n),n+' samples'])},
+ {id:'win',label:'Window',val:'hann',opts:[['hann','Hann'],['rect','Rectangular (none)']]},
+ {id:'na',label:'Number of averages',min:1,max:64,step:1,val:16,show:v=>v}
+],S,update);
+
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const ur=re[i+k],ui=im[i+k],vr=re[i+k+len/2]*cr-im[i+k+len/2]*ci,vi=re[i+k+len/2]*ci+im[i+k+len/2]*cr;re[i+k]=ur+vr;im[i+k]=ui+vi;re[i+k+len/2]=ur-vr;im[i+k+len/2]=ui-vi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+let seed=5;
+function update(){refresh();const N=+S.N,fs=S.fs,df=fs/N,ny=fs/2;
+ const pt=PREF*Math.pow(10,S.L0/20),Sb=PREF*PREF*Math.pow(10,S.Lb/10),sig=Math.sqrt(Sb*fs/2);
+ let ftone=S.f0,alias=false,removed=false;if(S.f0>ny){if(S.aa==='on')removed=true;else{alias=true;let f=S.f0%fs;ftone=f>ny?fs-f:f}}
+ const w=new Float64Array(N);let sw=0;for(let i=0;i<N;i++){w[i]=S.win==='hann'?0.5-0.5*Math.cos(2*Math.PI*i/N):1;sw+=w[i]*w[i]}
+ const P=new Float64Array(N/2+1),r=rng(seed);const ph=2*Math.PI*r();
+ for(let b=0;b<S.na;b++){const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++){const t=(b*N+i)/fs;const g=Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r());re[i]=w[i]*((removed?0:Math.SQRT2*pt*Math.sin(2*Math.PI*S.f0*t+ph))+sig*g)}
+  fft(re,im);for(let k=0;k<=N/2;k++){const sc=(k===0||k===N/2)?1:2;P[k]+=sc*(re[k]*re[k]+im[k]*im[k])/(fs*sw)/S.na}}
+ const psd=[],spl=[];let tot=0,pk=0,pki=1;for(let k=1;k<N/2;k++){const f=k*df,a=10*Math.log10(P[k]/(PREF*PREF)),b=10*Math.log10(P[k]*df/(PREF*PREF));psd.push([f/1000,a]);spl.push([f/1000,b]);tot+=P[k]*df;if(P[k]>pk){pk=P[k];pki=k}}
+ const ymin=Math.min(S.Lb+10*Math.log10(df),S.Lb)-25,ymax=Math.max(S.L0,S.L0-10*Math.log10(df))+10;
+ lineChart($('sp'),{x:[0,ny/1000],y:[Math.floor(ymin/10)*10,Math.ceil(ymax/10)*10],xl:'frequency [kHz]',yl:'level [dB]',xd:1,series:[{pts:psd,col:css('--cy'),w:1.8},{pts:spl,col:css('--nv'),w:1.8}],hl:removed?[]:[{y:S.L0,col:css('--rd'),label:'tone '+S.L0+' dB'}],vl:alias?[{x:ftone/1000,col:css('--rd'),label:'alias'}]:[]});
+ const tonePSD=10*Math.log10(pk/(PREF*PREF)),toneBin=10*Math.log10(pk*df/(PREF*PREF));
+ const bbBin=S.Lb+10*Math.log10(df),osp=10*Math.log10(tot/(PREF*PREF));
+ const expO=10*Math.log10((removed?0:pt*pt)/(PREF*PREF)+Sb*ny/(PREF*PREF));
+ const unc=10*Math.log10(1+1/Math.sqrt(S.na));
+ $('kpi').innerHTML=[[fmt(df,df<10?2:1)+' Hz','Resolution Δf = fs/N'],[fmt(N/fs*1000,1)+' ms','Block length T = N/fs'],[fmt(ny/1000,2)+' kHz','Highest frequency fs/2'],[removed?'filtered out':fmt(tonePSD,1)+' dB/Hz','Tone peak in the PSD'],[removed?'filtered out':fmt(toneBin,1)+' dB','Tone peak, SPL per bin'],[fmt(bbBin,1)+' dB','Broadband SPL per bin (true)'],[fmt(osp,1)+' dB','OSPL from the bins (true '+fmt(expO,1)+')'],['± '+fmt(unc,1)+' dB','Broadband scatter (1/√n)']].map(([b,a])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ const m=[];let warn=false;
+ if(removed){m.push(`The tone at ${fmt(S.f0)} Hz is above fs/2 = ${fmt(ny)} Hz, so the anti-aliasing filter removes it: you simply do not see it. Sample faster.`);warn=true}
+ if(alias){m.push(`Aliasing: the ${fmt(S.f0)} Hz tone is above fs/2 and shows up at ${fmt(ftone)} Hz, where nothing is really happening.`);warn=true}
+ if(!removed&&!alias)m.push(`The tone reads ${fmt(toneBin,1)} dB per bin (true ${S.L0} dB) but ${fmt(tonePSD,1)} dB/Hz in the PSD. Change N: the PSD peak moves by 10·log10 of the change in Δf, the level per bin does not.`+(S.win==='hann'?' (The Hann window spreads a tone over about 1.5 bins, so its level per bin reads about 1.8 dB low.)':''));
+ if(S.win==='rect'&&!removed){const off=Math.abs(ftone/df-Math.round(ftone/df));if(off>0.15){m.push(`With no window and the tone ${fmt(off,2)} bins away from a bin centre, its energy leaks across the whole spectrum (look at the skirt around the peak).`);warn=true}}
+ if(S.na<4)m.push(`With only ${S.na} average${S.na>1?'s':''} the broadband part scatters by several dB from bin to bin. Average more blocks.`);
+ $('msg').textContent=m.join(' ');$('msg').className='msg'+(warn?' warn':'')}
+
+const D0={f0:1000,L0:70,Lb:30,fs:25600,aa:'on',N:'1024',win:'hann',na:16};
+presets($('pre'),[
+ {n:'Baseline',v:{...D0},why:'25.6 kHz sampling, 1024-sample blocks (Δf = 25 Hz), Hann window, 16 averages.'},
+ {n:'Finer resolution',v:{...D0,N:'8192'},why:'Eight times finer Δf: the tone peak in the PSD rises by 9 dB, its level per bin stays; the broadband level per bin drops by 9 dB, its PSD stays.'},
+ {n:'One average',v:{...D0,na:1},why:'A single block: the broadband estimate scatters by several dB from bin to bin. Averaging n blocks reduces the scatter as 1/√n.'},
+ {n:'Aliasing',v:{...D0,f0:16000,aa:'off'},why:'A 16 kHz tone sampled at 25.6 kHz without an anti-aliasing filter appears at 9.6 kHz.'},
+ {n:'Leakage, no window',v:{...D0,f0:1012.5,win:'rect',Lb:0},why:'1012.5 Hz falls half-way between two bins: without a window the tone smears across many bins.'},
+ {n:'Same, with Hann',v:{...D0,f0:1012.5,win:'hann',Lb:0},why:'The Hann window keeps the leakage close to the peak, at the cost of a slightly wider peak and a lower level per bin.'}
+],S,update);
+addEventListener('resize',update);update();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>
