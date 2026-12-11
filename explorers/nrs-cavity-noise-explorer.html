@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cavity noise explorer</title>
+<meta name="claude:search" content="Interactive cavity noise explorer for a noise-reduction course. An animated shear-layer feedback loop, Rossiter mode frequencies against flow speed with depth resonances and lock-in, a Strouhal chart, audio of the tones, guided questions and the derivation of the Rossiter-Heller formula.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-NRS01x · cavity noise. Replaces the earlier draft nrs-cavity-feedback-loop.html (same physics, now in the
+   house look of the rotating dipole explorer, plus Heller's compressibility correction, depth-mode lock-in,
+   open/closed classification, audio and guided questions). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Roboto Condensed",Roboto,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.2vw,46px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:300px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.small{font-size:13.5px;color:var(--mute)}
+.lead{max-width:70ch;color:var(--mute);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,310px);gap:18px;align-items:stretch}
+.card{background:var(--panel);border-radius:10px;padding:14px;display:flex;flex-direction:column}
+.card h3{margin-bottom:2px}.card .fig{flex:1}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--cy);height:28px}
+.pre,.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:500 14px Roboto,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:8px 10px;min-height:40px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.cap{min-height:4.6em;margin:6px 0 0;font-size:15px}
+.steps4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.steps4 button{text-align:left;font-size:13px;line-height:1.25;padding:6px 8px}.steps4 b{display:block;font-size:12px;color:var(--am)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0 0}
+.kpi div{background:var(--panel);border-radius:8px;padding:8px 12px}.kpi b{display:block;font:700 22px "Roboto Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.warn{color:var(--rd);font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+tr.lock td{color:var(--rd);font-weight:500}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl{grid-column:1/-1}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.steps4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.fgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px}
+.fgrid .fig{min-height:340px}
+@media(max-width:800px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:8px}
+.st{border-top:3px solid var(--cy);padding-top:10px}.st p{margin:.3em 0;font-size:15px}
+.st .eq{overflow-x:auto;padding:4px 0;font-size:15px}
+.res{margin:26px 0 10px;padding:18px;border:2px solid var(--cy);border-radius:10px;overflow-x:auto}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin:0;padding:0;list-style:none;font-size:15px}
+.keys li{padding-left:14px;border-left:3px solid var(--k)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.two ul{padding-left:1.1em;margin:.3em 0}.two li{margin:.25em 0}
+.exp{display:grid;gap:10px}.exp button{text-align:left;width:100%}
+#expOut{min-height:3.2em;margin-top:10px;padding:10px 12px;border-left:3px solid var(--am);background:var(--bg);border-radius:0 8px 8px 0}
+.opts{display:grid;gap:6px;margin:8px 0}.opts button{text-align:left}
+.opts button.right{background:#1a7f37;border-color:#1a7f37;color:#fff}.opts button.wrong{background:var(--rd);border-color:var(--rd);color:#fff}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+<h1>Cavity noise: why an opening in a surface whistles</h1>
+<p class="lead">Flow over a cavity of length L and depth D can lock into a feedback loop between the shear layer and the rear edge. The loop fixes the tone frequencies (Rossiter modes). If one of them meets an acoustic resonance of the cavity, the tone can become very loud.</p>
+<div class="grid">
+ <div class="card"><h3>The feedback loop</h3><p class="small" style="margin:0">Sound wave slowed down so you can follow it. Number of vortices in the shear layer = mode number n.</p>
+  <div class="fig" style="min-height:250px"><canvas id="cv" aria-label="Animation: vortices convect over the cavity, hit the rear edge and send a pressure wave upstream"></canvas></div>
+  <div class="steps4" id="steps">
+   <button data-s="0"><b>1</b>Shear layer shed at the front edge</button>
+   <button data-s="1"><b>2</b>Vortex convects at κU</button>
+   <button data-s="2"><b>3</b>Impact on the rear edge</button>
+   <button data-s="3"><b>4</b>Sound runs upstream, triggers the next vortex</button>
+  </div>
+  <p class="cap" id="cap" aria-live="polite"></p>
+  <div class="row"><button id="play" aria-pressed="true">Pause</button><span id="np"></span></div></div>
+ <div class="card"><h3>Rossiter modes against flow speed</h3><p class="small" style="margin:0">Lines: modes n = 1–4. Dashed: acoustic modes of the cavity (red depth, navy length). Vertical line: your speed.</p>
+  <div class="fig"><svg id="ch" role="img" aria-label="Rossiter mode frequencies versus flow speed with depth resonances"></svg></div>
+  <div class="legend"><span><i style="background:var(--cy)"></i>Rossiter with Heller's correction</span><span><i style="background:var(--gr)"></i>original Rossiter (M term not corrected)</span><span><i style="background:var(--rd)"></i>depth modes</span><span><i style="background:var(--nv)"></i>length modes</span></div></div>
+ <div class="card ctl" aria-label="Controls">
+  <h3>Cavity and flow</h3>
+  <div class="pre" id="pre"><button data-p="0">Wind-tunnel model</button><button data-p="1">Landing-gear bay</button><button data-p="2">Weapons bay</button></div>
+  <label for="U"><span>Free-stream speed U</span><output id="oU"></output></label><input id="U" type="range" min="5" max="340" step="1">
+  <label for="L"><span>Length L</span><output id="oL"></output></label><input id="L" type="range" min="-2" max="0.8" step="0.005">
+  <label for="D"><span>Depth D</span><output id="oD"></output></label><input id="D" type="range" min="-2.3" max="0.5" step="0.005">
+  <label for="th"><span>Boundary-layer momentum thickness θ</span><output id="oth"></output></label><input id="th" type="range" min="-4" max="-1.3" step="0.01">
+  <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Empirical constants α, κ</summary>
+   <label for="al"><span>Phase delay α</span><output id="oal"></output></label><input id="al" type="range" min="0" max="0.5" step="0.01">
+   <label for="ka"><span>Convection ratio κ = U<sub>c</sub>/U</span><output id="oka"></output></label><input id="ka" type="range" min="0.4" max="0.8" step="0.01">
+   <p class="small">α = 0.25, κ = 0.57: Rossiter's fit for rectangular cavities. α depends on L/D; values 0.06–0.38 appear in the literature.</p>
+  </details>
+  <div class="row" style="margin-top:12px"><button id="hear">▶ Hear modes 1–3</button></div>
+  <p class="small" id="hearNote" style="margin:4px 0 0">Equal loudness for each mode: real cavities favour one or two modes.</p>
+ </div>
+</div>
+<div class="kpi" id="kpi"></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2>Read the tones, and spot a lock-in</h2>
+<p class="lead">Rossiter's formula gives the frequencies, not the amplitudes. The loudest tones appear when a Rossiter mode coincides with an acoustic mode of the cavity (here the depth, or quarter-wave, modes and the longitudinal modes of the box closed by the shear layer). Then the acoustic resonance feeds the shear layer and the two lock in.</p>
+<div class="fgrid">
+ <div><h3>Mode table</h3><table id="tb" aria-live="polite"></table><p class="small" id="lockmsg"></p></div>
+ <div><h3>Strouhal number against Mach number</h3><p class="small" style="margin:0">St<sub>n</sub> = f<sub>n</sub>L/U is independent of L: one chart for all cavities. Dot: your case.</p>
+  <div class="fig"><svg id="st" role="img" aria-label="Strouhal number of Rossiter modes against Mach number"></svg></div></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Rossiter's formula in four steps</h2>
+<p class="lead">The tone frequency follows from one timing condition: a full trip around the loop must take a whole number of periods (minus a small delay).</p>
+<div class="steps">
+ <div class="st"><h3>1 · Down: the vortex</h3><div class="eq">\[t_v=\frac{L}{\kappa U}\]</div><p>Disturbances in the shear layer travel across the opening at the convection speed U<sub>c</sub> = κU, about 0.57U.</p></div>
+ <div class="st"><h3>2 · Up: the sound</h3><div class="eq">\[t_a=\frac{L}{c_{\rm cav}},\qquad c_{\rm cav}=c_\infty\sqrt{1+\tfrac{\gamma-1}{2}M^2}\]</div><p>The pressure wave returns through the nearly still air inside the cavity, which is at stagnation temperature (Heller's correction).</p></div>
+ <div class="st"><h3>3 · Phase lock</h3><div class="eq">\[t_v+t_a=\frac{n-\alpha}{f_n},\quad n=1,2,3,\dots\]</div><p>The loop closes when n vortices fit in it; α is the delay between the impact and the new vortex.</p></div>
+ <div class="st"><h3>4 · Cavity resonances</h3><div class="eq">\[f_{D,k}=\frac{(2k-1)\,c_\infty}{4D},\qquad f_{L,k}=\frac{k\,c_\infty}{2L}\]</div><p>Depth: a pipe closed at the bottom, open at the top. Length: a box closed by the shear layer. When f<sub>n</sub> is close to one of them, the resonance takes over the loop (lock-in). Deep cavities with a narrow opening behave as Helmholtz resonators instead.</p></div>
+</div>
+<div class="res">\[{\rm St}_n=\frac{f_nL}{U}=\frac{n-{\color{#f0a500}\alpha}}{\dfrac{M}{\sqrt{1+\frac{\gamma-1}{2}M^2}}+\dfrac{1}{\color{#00a6d6}\kappa}}\]</div>
+<ul class="keys">
+ <li style="--k:#f0a500"><b>α</b> phase delay at the rear edge (empirical, ≈ 0.25).</li>
+ <li style="--k:#00a6d6"><b>κ</b> convection speed ratio (empirical, ≈ 0.57).</li>
+ <li style="--k:#6d7f96"><b>f ∝ U/L</b> at fixed n: double the length, halve the tone.</li>
+ <li style="--k:#e03c31"><b>Integer n</b>: as U changes, the loop jumps between modes, so the measured tone moves in steps.</li>
+</ul>
+<p class="small">Without the square root, the formula is Rossiter's original (1964); with it, the Heller–Holmes–Covert (1971) modification, refined by Heller and Bliss: a few per cent at high subsonic Mach, negligible below M ≈ 0.4.</p>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap two">
+ <div><h2>Things to try</h2>
+  <div class="exp">
+   <button data-e="0">What happens to the tones if the cavity is twice as long?</button>
+   <button data-e="1">Why does the measured tone jump as the speed rises?</button>
+   <button data-e="2">At what speed does the wind-tunnel model lock in?</button>
+   <button data-e="3">How much does Heller's correction matter?</button>
+   <button data-e="4">Make the cavity long and shallow: what changes?</button>
+   <button data-e="5">Why does a thick boundary layer silence the cavity?</button>
+  </div>
+  <div id="expOut" aria-live="polite">Pick a question; the controls will be set for you. Predict the answer before you read it.</div>
+  <h3 style="margin-top:22px">Predict first</h3>
+  <p style="margin:.2em 0">A cavity whistles in mode 2 at 100 m/s. You make it <b>twice as long</b> at the same speed. The mode 2 frequency…</p>
+  <div class="opts" id="q1"><button data-k="0">doubles</button><button data-k="1" data-ok="1">halves</button><button data-k="2">stays the same: it depends only on U and n</button><button data-k="3">drops by about √2</button></div>
+  <p id="fb1" aria-live="polite" class="small"></p></div>
+ <div><h2>When can you trust it?</h2>
+  <ul>
+   <li><b>Open, rectangular cavity</b>: the shear layer bridges the opening (roughly L/D below 7–10). For L/D above about 13 the layer reattaches on the floor (closed cavity): broadband noise, no Rossiter tones.</li>
+   <li><b>Empirical α and κ</b>: they depend on L/D, the boundary layer and the Mach number. Expect ±10 % on frequency.</li>
+   <li><b>Frequencies, not levels</b>: the model does not tell which mode is loudest or how loud it is.</li>
+   <li><b>Simple acoustic modes</b>: depth and length modes treated separately, no end correction (real resonances are somewhat lower), no width modes. The unit recommends a finite-element check of the real geometry.</li>
+   <li><b>Boundary layer</b>: Gharib and Roshko's L/θ ranges (about 80 and 120) are for their axisymmetric cavity; read them as indicative. A thick or turbulent boundary layer weakens the loop and the spectrum becomes broadband.</li>
+   <li><b>Acoustic return path</b>: at low Mach the loop is mainly hydrodynamic; Rossiter's acoustic return becomes essential at high Mach. The formula fits both, but α and κ absorb the difference.</li>
+   <li><b>No Helmholtz resonance</b>: deep cavities with a narrow neck need the Helmholtz formula (mass in the neck, spring in the volume), not included here.</li>
+   <li>c<sub>∞</sub> = 340 m/s, γ = 1.4.</li>
+  </ul>
+  <p class="small">Cures that break the loop: spoilers or a ramp at the front edge, a slanted rear edge, blowing, or a thicker boundary layer.</p>
+  <p class="small">AE-NRS01x · cavity noise.</p>
+ </div>
+</div></section>
+
+<script>
+window.MathJax={tex:{inlineMath:[['\\(','\\)']]},svg:{fontCache:'global'}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const C=340,G=1.4,TAU=2*Math.PI;
+const PRESETS=[{U:100,L:0.1,D:0.04,th:0.001,al:.25,ka:.57,name:'Wind-tunnel model'},{U:70,L:1.5,D:0.6,th:0.012,al:.25,ka:.57,name:'Landing-gear bay'},{U:280,L:4,D:1,th:0.02,al:.25,ka:.57,name:'Weapons bay'}];
+const S={...PRESETS[0],n:2};
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color;};
+const col=()=>({cy:'#00a6d6',nv:css('--nv'),am:'#f0a500',rd:'#e03c31',gr:'#6d7f96',mu:css('--mute'),ln:css('--line'),ink:css('--ink'),pn:css('--panel')});
+const Meff=(M,heller)=>heller?M/Math.sqrt(1+(G-1)/2*M*M):M;
+const St=(n,M,heller=true)=>(n-S.al)/(Meff(M,heller)+1/S.ka);
+const fn=(n,U,heller=true)=>St(n,U/C,heller)*U/S.L;
+const fD=k=>(2*k-1)*C/(4*S.D);
+const fLm=k=>k*C/(2*S.L);
+const RES=()=>{const a=[];for(let k=1;k<=6;k++){a.push({t:'depth',k,f:fD(k)});a.push({t:'length',k,f:fLm(k)});}return a;};
+const glr=()=>{const r=S.L/S.th;return r<80?['broadband','L/θ < 80: no self-sustained oscillation expected']:r<=120?['shear-layer mode','80 < L/θ < 120: Rossiter-type tones']:['wake mode','L/θ > 120: large, very coherent oscillations'];};
+const regime=()=>{const r=S.L/S.D;return r<7?['open','tones expected']:r<=13?['transitional','tones possible, model less reliable']:['closed','no Rossiter tones: shear layer reattaches'];};
+const fmtF=f=>f>=1000?(f/1000).toFixed(f>=1e4?1:2)+' kHz':f.toFixed(0)+' Hz';
+
+/* ---------- 1. loop animation ---------- */
+const cv=$('cv'),g=cv.getContext('2d');
+const caps=['The boundary layer separates at the front edge and becomes a shear layer. It is very receptive here: a small pressure disturbance is enough to start a wave.',
+ 'The disturbance rolls up into a vortex (Kelvin–Helmholtz instability) and crosses the opening at about κU ≈ 0.57U.',
+ 'The vortex hits the rear edge. Fluid is pushed in and out of the cavity: a strong pressure pulse, the source of the tone.',
+ 'The pulse travels upstream at the speed of sound. Arriving at the front edge, it triggers the next vortex: the loop closes and sustains itself.'];
+let playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,tp=0,last=0,forced=null;
+function anim(t){
+  const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  if(r.width){if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  if(playing&&forced==null)tp+=Math.min(50,t-last)/4200;
+  const W=r.width,H=r.height,c=col();g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const ph=forced!=null?[0.05,0.45,0.68,0.9][forced]:tp%1;
+  const X0=W*.2,X1=W*.82,Y=H*.38,dep=Math.min(H*.5,(X1-X0)*S.D/S.L*1);
+  g.strokeStyle=c.mu;g.fillStyle=c.mu;g.lineWidth=1.5;
+  for(let i=0;i<3;i++){const y=Y-58+i*18,a=10,b=X0-20;g.beginPath();g.moveTo(a,y);g.lineTo(b,y);g.stroke();g.beginPath();g.moveTo(b,y);g.lineTo(b-7,y-4);g.lineTo(b-7,y+4);g.fill();}
+  g.font='13px Roboto';g.fillText('U',14,Y-66);
+  g.fillStyle=c.ln;g.fillRect(0,Y,X0,H-Y);g.fillRect(X1,Y,W-X1,H-Y);g.fillRect(X0,Y+dep,X1-X0,H-Y-dep);
+  g.strokeStyle=c.ink;g.lineWidth=2;g.beginPath();g.moveTo(0,Y);g.lineTo(X0,Y);g.lineTo(X0,Y+dep);g.lineTo(X1,Y+dep);g.lineTo(X1,Y);g.lineTo(W,Y);g.stroke();
+  g.fillStyle=c.mu;g.fillText('L',(X0+X1)/2,Y+dep+16>H-4?H-4:Y+dep+16);g.fillText('D',X0+6,Y+dep/2+4);
+  g.setLineDash([4,5]);g.strokeStyle=c.mu;g.lineWidth=1;g.beginPath();g.moveTo(X0,Y);g.lineTo(X1,Y);g.stroke();g.setLineDash([]);
+  const conv=Math.min(ph/0.62,1),sp=(X1-X0)/S.n;
+  for(let k=0;k<S.n;k++){const x=X0+(k+conv)*sp;if(x>X1+2)continue;const rr=5+Math.min(22,sp*.35)*((x-X0)/(X1-X0)),yy=Y+((x-X0)/(X1-X0))*8;
+    g.strokeStyle=c.cy;g.lineWidth=2.5;g.beginPath();for(let a=0;a<5.5*Math.PI;a+=.2){const q=rr*a/(5.5*Math.PI);g.lineTo(x+q*Math.cos(-a),yy+q*Math.sin(-a));}g.stroke();}
+  if(ph>.6){const w=(ph-.6)/.4,R=w*(X1-X0);g.strokeStyle=c.rd;g.lineWidth=3;g.globalAlpha=1-w*.5;
+    for(let j=0;j<3;j++){const q=R-j*12;if(q<=4)continue;g.beginPath();g.arc(X1,Y,q,Math.PI*.98,Math.PI*1.5);g.stroke();}g.globalAlpha=1;
+    if(ph<.72){g.fillStyle=c.rd;g.beginPath();g.arc(X1,Y,10*(1-(ph-.6)/.12)+4,0,TAU);g.fill();}
+    if(w>.9){g.fillStyle=c.am;g.beginPath();g.arc(X0,Y,7,0,TAU);g.fill();}}
+  const s=ph<.12?0:ph<.6?1:ph<.75?2:3;
+  document.querySelectorAll('#steps button').forEach((b,i)=>b.setAttribute('aria-pressed',i===s));
+  if($('cap').dataset.s!=s){$('cap').textContent=caps[s];$('cap').dataset.s=s;}}
+  last=t;requestAnimationFrame(anim);}
+$('play').onclick=()=>{forced=null;playing=!playing;$('play').setAttribute('aria-pressed',playing);$('play').textContent=playing?'Pause':'Play';};
+$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-pressed',playing);
+document.querySelectorAll('#steps button').forEach(b=>b.onclick=()=>{forced=+b.dataset.s;playing=false;$('play').textContent='Play';$('play').setAttribute('aria-pressed',false);});
+$('np').innerHTML=[1,2,3,4].map(n=>`<button data-n="${n}">n = ${n}</button>`).join(' ');
+$('np').addEventListener('click',e=>{const n=e.target.dataset.n;if(n){S.n=+n;sync();}});
+
+/* ---------- 2. frequency vs U ---------- */
+const ch=$('ch');
+function drawCh(){
+  const W=ch.clientWidth,H=ch.clientHeight;if(!W)return;const c=col(),Umax=340,l=48,r=W-10,t=10,b=H-34;
+  let fmax=Math.max(fn(4,Umax)*1.05,Math.min(Math.min(fD(1),fLm(1))*1.15,fn(4,Umax)*3));
+  const p10=10**Math.floor(Math.log10(fmax)),nice=[1,2,2.5,5,10].map(k=>k*p10).find(v=>v>=fmax);fmax=nice;
+  const X=u=>l+(r-l)*u/Umax,Y=f=>b-(b-t)*f/fmax;let s='';
+  for(let u=0;u<=Umax;u+=50)s+=`<line x1="${X(u)}" x2="${X(u)}" y1="${t}" y2="${b}" stroke="${c.ln}"/><text x="${X(u)}" y="${b+16}" font-size="12" text-anchor="middle" fill="${c.mu}">${u}</text>`;
+  for(let i=0;i<=5;i++){const f=fmax*i/5;s+=`<line x1="${l}" x2="${r}" y1="${Y(f)}" y2="${Y(f)}" stroke="${c.ln}"/><text x="${l-5}" y="${Y(f)+4}" font-size="12" text-anchor="end" fill="${c.mu}">${f>=1000?+(f/1000).toFixed(2)+'k':+f.toFixed(0)}</text>`;}
+  s+=`<text x="${r}" y="${H-3}" font-size="12" text-anchor="end" fill="${c.mu}">U (m/s)</text><text x="${l+4}" y="${t+12}" font-size="12" fill="${c.mu}">f (Hz)</text>`;
+  for(let k=1;k<=4;k++){const f=fD(k);if(f>fmax)break;s+=`<line x1="${l}" x2="${r}" y1="${Y(f)}" y2="${Y(f)}" stroke="${c.rd}" stroke-dasharray="6 5" stroke-width="1.6"/><text x="${l+4}" y="${Y(f)-4}" font-size="12" fill="${c.rd}">depth ${k}: ${fmtF(f)}</text>`;}
+  for(let k=1;k<=2;k++){const f=fLm(k);if(f>fmax)break;s+=`<line x1="${l}" x2="${r}" y1="${Y(f)}" y2="${Y(f)}" stroke="${c.nv}" stroke-dasharray="2 4" stroke-width="1.6"/><text x="${(l+r)/2+40}" y="${Y(f)+14}" font-size="12" text-anchor="middle" fill="${c.nv}">length ${k}: ${fmtF(f)}</text>`;}
+  for(let n=1;n<=4;n++){let a='',o='';for(let u=2;u<=Umax;u+=2){a+=(u>2?'L':'M')+X(u).toFixed(1)+','+Y(fn(n,u)).toFixed(1);o+=(u>2?'L':'M')+X(u).toFixed(1)+','+Y(fn(n,u,false)).toFixed(1);}
+    s+=`<path d="${o}" fill="none" stroke="${c.gr}" stroke-width="1.3" stroke-dasharray="2 3"/><path d="${a}" fill="none" stroke="${n===S.n?c.am:c.cy}" stroke-width="${n===S.n?3:2}"/>`;
+    const fe=fn(n,Umax);if(fe<fmax)s+=`<text x="${r-2}" y="${Y(fe)-5}" font-size="12" text-anchor="end" fill="${c.ink}">n = ${n}</text>`;}
+  s+=`<line x1="${X(S.U)}" x2="${X(S.U)}" y1="${t}" y2="${b}" stroke="${c.ink}" stroke-width="1.4"/>`;
+  for(let n=1;n<=4;n++){const f=fn(n,S.U);if(f<fmax)s+=`<circle cx="${X(S.U)}" cy="${Y(f)}" r="5" fill="${n===S.n?c.am:c.cy}" stroke="${c.pn}" stroke-width="2"/>`;}
+  ch.innerHTML=s;}
+
+/* ---------- 3. table + St chart ---------- */
+function lockInfo(){const out=[];for(let n=1;n<=4;n++){const f=fn(n,S.U);let best=null;for(const q of RES()){const d=(f-q.f)/q.f;if(!best||Math.abs(d)<Math.abs(best.d))best={k:q.k,t:q.t,d};}out.push({n,f,best});}return out;}
+function drawTb(){const li=lockInfo();let h='<tr><th>Mode</th><th>f<sub>n</sub></th><th>St = fL/U</th><th>Nearest acoustic mode</th></tr>';
+  li.forEach(o=>{const lk=Math.abs(o.best.d)<.08;h+=`<tr class="${lk?'lock':''}"><td>n = ${o.n}</td><td>${fmtF(o.f)}</td><td>${(o.f*S.L/S.U).toFixed(3)}</td><td>${lk?o.best.t+' '+o.best.k+': lock-in risk':o.best.t+' '+o.best.k+', '+(o.best.d>0?'+':'−')+Math.abs(o.best.d*100).toFixed(0)+' %'}</td></tr>`;});
+  $('tb').innerHTML=h;const lk=li.filter(o=>Math.abs(o.best.d)<.08).map(o=>o.n),rg=regime();
+  $('lockmsg').innerHTML=`First depth mode c/4D = <b>${fmtF(fD(1))}</b>, first length mode c/2L = <b>${fmtF(fLm(1))}</b>. `+(lk.length?`<span class="warn">Mode ${lk.join(', ')} within 8 % of an acoustic mode: expect lock-in and a much louder tone.</span>`:'No Rossiter mode within 8 % of an acoustic mode.')+(rg[0]==='closed'?` <span class="warn">L/D = ${(S.L/S.D).toFixed(1)}: closed cavity, these tones are not expected.</span>`:'');}
+const stc=$('st');
+function drawSt(){const W=stc.clientWidth,H=stc.clientHeight;if(!W)return;const c=col(),l=44,r=W-10,t=10,b=H-34,smax=2.4,mmax=1.2;
+  const X=m=>l+(r-l)*m/mmax,Y=v=>b-(b-t)*v/smax;let s='';
+  for(let m=0;m<=mmax+1e-9;m+=.2)s+=`<line x1="${X(m)}" x2="${X(m)}" y1="${t}" y2="${b}" stroke="${c.ln}"/><text x="${X(m)}" y="${b+16}" font-size="12" text-anchor="middle" fill="${c.mu}">${m.toFixed(1)}</text>`;
+  for(let v=0;v<=smax;v+=.4)s+=`<line x1="${l}" x2="${r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c.ln}"/><text x="${l-5}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="${c.mu}">${v.toFixed(1)}</text>`;
+  s+=`<text x="${r}" y="${H-3}" font-size="12" text-anchor="end" fill="${c.mu}">Mach number M</text>`;
+  for(let n=1;n<=4;n++){let a='',o='';for(let k=0;k<=60;k++){const m=mmax*k/60;a+=(k?'L':'M')+X(m).toFixed(1)+','+Y(St(n,m)).toFixed(1);o+=(k?'L':'M')+X(m).toFixed(1)+','+Y(St(n,m,false)).toFixed(1);}
+    s+=`<path d="${o}" fill="none" stroke="${c.gr}" stroke-width="1.3" stroke-dasharray="2 3"/><path d="${a}" fill="none" stroke="${n===S.n?c.am:c.cy}" stroke-width="${n===S.n?3:2}"/><text x="${X(.02)}" y="${Y(St(n,0))-5}" font-size="12" fill="${c.ink}">n = ${n}</text>`;}
+  // depth mode in St coordinates for this cavity: St_D = fD L/U = (L/(4D))/M
+  let d='';for(let k=1;k<=120;k++){const m=mmax*k/120,v=(S.L/(4*S.D))/m;if(v>smax)continue;d+=(d?'L':'M')+X(m).toFixed(1)+','+Y(v).toFixed(1);}
+  if(d)s+=`<path d="${d}" fill="none" stroke="${c.rd}" stroke-width="1.6" stroke-dasharray="6 5"/>`;
+  const M=S.U/C;s+=`<circle cx="${X(M)}" cy="${Y(St(S.n,M))}" r="6" fill="${c.am}" stroke="${c.pn}" stroke-width="2"/>`;
+  stc.innerHTML=s;}
+
+function drawKpi(){const M=S.U/C,rg=regime();
+  $('kpi').innerHTML=`<div><span>Mach number</span><b>${M.toFixed(2)}</b></div><div><span>L/D</span><b>${(S.L/S.D).toFixed(1)}</b></div><div><span>Cavity type</span><b class="${rg[0]==='closed'?'warn':''}">${rg[0]}</b><span>${rg[1]}</span></div><div><span>L/θ = ${(S.L/S.th).toFixed(0)} (Gharib &amp; Roshko)</span><b class="${glr()[0]==='broadband'?'warn':''}">${glr()[0]}</b><span>${glr()[1]}</span></div><div><span>Mode n = ${S.n}</span><b>${fmtF(fn(S.n,S.U))}</b></div><div><span>Depth mode c/4D</span><b>${fmtF(fD(1))}</b></div>`;}
+
+/* ---------- audio ---------- */
+let actx=null;
+$('hear').onclick=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t0=actx.currentTime,master=actx.createGain();master.gain.value=.12;master.connect(actx.destination);
+  const fs=[1,2,3].map(n=>fn(n,S.U)).filter(f=>f>30&&f<16000);
+  fs.forEach(f=>{const o=actx.createOscillator(),gg=actx.createGain();o.frequency.value=f;gg.gain.setValueAtTime(0,t0);gg.gain.linearRampToValueAtTime(1/fs.length,t0+.05);gg.gain.setValueAtTime(1/fs.length,t0+1.4);gg.gain.linearRampToValueAtTime(0,t0+1.6);o.connect(gg).connect(master);o.start(t0);o.stop(t0+1.65);});
+  $('hearNote').textContent=fs.length?`Playing ${fs.map(fmtF).join(', ')} (equal loudness; real cavities favour one or two modes).`:'These tones are outside the audible range.';}catch(e){$('hearNote').textContent='Audio is not available in this browser.';}};
+
+/* ---------- controls ---------- */
+const fmt={U:v=>v.toFixed(0)+` m/s · M ${(v/C).toFixed(2)}`,L:v=>v<1?(v*1000).toFixed(0)+' mm':v.toFixed(2)+' m',D:v=>v<1?(v*1000).toFixed(0)+' mm':v.toFixed(2)+' m',th:v=>(v*1000).toFixed(v<0.01?2:1)+' mm',al:v=>v.toFixed(2),ka:v=>v.toFixed(2)};
+const keys=['U','L','D','th','al','ka'],lg=k=>k==='L'||k==='D'||k==='th';
+function sync(){keys.forEach(k=>{$(k).value=lg(k)?Math.log10(S[k]):S[k];$('o'+k).textContent=fmt[k](S[k]);});
+  document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',PRESETS[+b.dataset.p].name===S.name));
+  document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===S.n));
+  requestAnimationFrame(()=>{drawCh();drawTb();drawSt();drawKpi();});}
+keys.forEach(k=>$(k).addEventListener('input',e=>{const v=+e.target.value;S[k]=lg(k)?+(10**v).toPrecision(3):v;S.name='';sync();}));
+$('pre').addEventListener('click',e=>{const p=e.target.dataset.p;if(p!=null){Object.assign(S,PRESETS[+p]);sync();}});
+
+/* ---------- guided questions ---------- */
+const EXP=[
+ ()=>{Object.assign(S,PRESETS[0],{n:2});const a=fn(2,S.U);S.L*=2;sync();const b=fn(2,S.U);
+  return `Mode 2 drops from <b>${fmtF(a)}</b> to <b>${fmtF(b)}</b>: exactly half. At fixed n and U, f ∝ U/L because both the vortex and the sound need twice as long to go around the loop. The Strouhal number fL/U does not change. Note that L/D also doubled (${(S.L/S.D).toFixed(0)}): look at the cavity type.`;},
+ ()=>{Object.assign(S,PRESETS[0],{n:1});sync();
+  return `Each mode's frequency rises linearly with U. Only integer n close the loop, and the shear layer amplifies some frequencies more than others. As U changes, the dominant mode can switch from one line to another, often with hysteresis (the switch happens at a different speed going up than coming down). A microphone therefore sees the tone climb along one line, then <b>jump</b> to another: a staircase, not a smooth curve. Which mode dominates depends on U, L/D and the boundary layer; Rossiter's formula cannot tell. Step through n = 1–4 in the animation.`;},
+ ()=>{Object.assign(S,PRESETS[0],{n:1});let best=null;for(let u=10;u<=250;u++)for(let n=1;n<=4;n++){const d=Math.abs(fn(n,u)-fD(1))/fD(1);if(!best||d<best.d)best={u,n,d};}S.U=best.u;S.n=best.n;sync();
+  return `Depth mode 1 of this ${(S.D*1000).toFixed(0)} mm deep cavity is c/4D = <b>${fmtF(fD(1))}</b>. Rossiter mode ${best.n} reaches it at <b>U ≈ ${best.u} m/s</b> (M = ${(best.u/C).toFixed(2)}). Near this speed the acoustic resonance and the loop reinforce each other: lock-in, and the tone can become much louder than away from resonance (by how much depends on damping and geometry; the formula cannot say). Move U a few m/s either way and watch the red row disappear.`;},
+ ()=>{Object.assign(S,PRESETS[2],{n:1});sync();const M=S.U/C,d=(fn(1,S.U)/fn(1,S.U,false)-1)*100,d0=(St(1,.3)/St(1,.3,false)-1)*100;
+  return `At M = ${M.toFixed(2)}, Heller's correction raises mode 1 by <b>${d.toFixed(1)} %</b>; at M = 0.3 only by ${d0.toFixed(1)} %. The sound returns through the cavity, where the air is nearly at rest and at stagnation temperature, so it travels faster than c<sub>∞</sub>. The grey dotted lines in both charts are the uncorrected formula.`;},
+ ()=>{Object.assign(S,PRESETS[0],{n:2});S.D=0.006;sync();
+  return `With L/D = ${(S.L/S.D).toFixed(0)} the cavity is <b>closed</b>: the shear layer dips in and reattaches on the floor before the rear wall. There is no clean impingement, so no feedback loop: the noise becomes broadband and the drag rises. Rossiter's formula still prints numbers, but they no longer mean anything. Between L/D ≈ 7 and 13 the cavity is transitional.`;}
+];
+EXP.push(()=>{Object.assign(S,PRESETS[0],{n:2});const a=S.L/S.th;S.th=0.0025;sync();
+  return `With θ = 1 mm, L/θ = ${a.toFixed(0)}: a thin layer, receptive at the front edge (${a>120?'wake':a>80?'shear-layer':'broadband'} regime). With θ = 2.5 mm, L/θ = <b>${(S.L/S.th).toFixed(0)}</b>: the broadband regime of Gharib and Roshko. Relative to the cavity, the shear layer is now too thick to carry the coherent instability that closes the loop, so the tones fade into broadband noise. Rossiter's formula does not know this: it still lists the frequencies. A thick or tripped boundary layer is a simple passive cure.`;});
+document.querySelector('.exp').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)$('expOut').innerHTML=EXP[+b.dataset.e]();});
+const fb=['No. A longer cavity means a longer trip around the loop, so the frequency drops: f ∝ U/L.','Right. f ∝ U/L at fixed n, so doubling L halves the frequency; the Strouhal number fL/U is unchanged.','No. L is in the formula: both the vortex and the returning sound wave must cross the whole opening.','No. The dependence on L is linear: f ∝ U/L.'];
+document.querySelectorAll('#q1 button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#q1 button').forEach(x=>x.classList.remove('right','wrong'));b.classList.add(b.dataset.ok?'right':'wrong');$('fb1').textContent=fb[+b.dataset.k];});
+
+const ro=new ResizeObserver(()=>{drawCh();drawSt();});[ch,stc].forEach(el=>ro.observe(el));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',sync);
+new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+sync();requestAnimationFrame(anim);
+}
+</script>
+</body>
+</html>

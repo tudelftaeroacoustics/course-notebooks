@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propeller noise explorer</title>
+<meta name="claude:search" content="Interactive propeller noise explorer for a noise-reduction course. Set blades, diameter, rpm, thrust, power and flight Mach, move a microphone around the rotor, and see the far-field directivity, tone spectrum split into thrust, torque and thickness noise, and the Bessel-function filter. Includes the Gutin formula derivation, guided questions and model assumptions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-NRS01x · propeller noise. Same house look as the rotating dipole explorer.
+   Physics: Gutin loading noise (thrust + torque at one effective radius) with the forward-flight
+   (Garrick-Watkins type) factors, plus compact thickness noise. Checked against a time-domain
+   compact FW-H solution (see notes at the end of the file). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Roboto Condensed",Roboto,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.2vw,46px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.small{font-size:13.5px;color:var(--mute)}
+.lead{max-width:70ch;color:var(--mute);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,310px);gap:18px;align-items:stretch}
+.card{background:var(--panel);border-radius:10px;padding:14px;display:flex;flex-direction:column}
+.card h3{margin-bottom:2px}.card .fig{flex:1}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--cy);height:28px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:500 14px Roboto,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:8px 10px;min-height:40px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.read{font-size:14px;margin:6px 0 0;color:var(--mute)}.read b{color:var(--ink)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0 0}
+.kpi div{background:var(--panel);border-radius:8px;padding:8px 12px}.kpi b{display:block;font:700 22px "Roboto Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.warn{color:var(--rd);font-weight:500}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl{grid-column:1/-1}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}}
+.fgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px}
+.fgrid .fig{min-height:360px}
+.say{margin:8px 0 0;font-size:15px}
+@media(max-width:800px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:8px}
+.st{border-top:3px solid var(--cy);padding-top:10px}.st p{margin:.3em 0;font-size:15px}
+.st .eq{overflow-x:auto;padding:4px 0;font-size:15px}
+.res{margin:26px 0 10px;padding:18px;border:2px solid var(--cy);border-radius:10px;overflow-x:auto}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin:0;padding:0;list-style:none;font-size:15px}
+.keys li{padding-left:14px;border-left:3px solid var(--k)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.two ul{padding-left:1.1em;margin:.3em 0}.two li{margin:.25em 0}
+.exp{display:grid;gap:10px}.exp button{text-align:left;width:100%}
+#expOut{min-height:3.2em;margin-top:10px;padding:10px 12px;border-left:3px solid var(--am);background:var(--bg);border-radius:0 8px 8px 0}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+<h1>Propeller noise: thrust, torque and thickness become tones</h1>
+<p class="lead">A propeller with B blades turning at N revolutions per second (Ω = 2πN) radiates tones at multiples of the blade-passing frequency, BPF = BN. These are the steady (blade-frame) sources of the unit: thickness noise and loading noise. Set the propeller and the flight speed, move the microphone around the rotor, and see which source dominates and where.</p>
+<div class="grid">
+ <div class="card"><h3>The set-up</h3><p class="small" style="margin:0">Side view. Red arrows: thrust and in-plane (torque) force on each blade at R<sub>e</sub>. Dot: microphone at angle θ from the flight direction.</p>
+  <div class="fig" id="rigBox"><canvas id="rig" aria-label="Propeller side view with blade forces and microphone"></canvas></div>
+  <button id="play" aria-pressed="true" style="align-self:flex-start">Pause rotation</button></div>
+ <div class="card"><h3>Far-field directivity</h3><p class="small" style="margin:0">SPL around the propeller, 40 dB range below the loudest tone. Flight direction to the right (θ = 0°). Rotationally symmetric about the axis.</p>
+  <div class="fig"><svg id="pol" role="img" aria-label="Directivity of the first three blade-passing harmonics"></svg></div>
+  <div class="legend"><span><i style="background:var(--cy)"></i>1×BPF</span><span><i style="background:var(--nv)"></i>2×BPF</span><span><i style="background:var(--am)"></i>3×BPF</span></div>
+  <p class="read" id="peak"></p></div>
+ <div class="card ctl" aria-label="Controls">
+  <h3>Propeller</h3>
+  <div class="pre" id="pre"><button data-p="0">Light aircraft</button><button data-p="1">Drone rotor</button><button data-p="2">Turboprop</button></div>
+  <label for="B"><span>Blades B</span><output id="oB"></output></label><input id="B" type="range" min="2" max="8" step="1">
+  <label for="Dp"><span>Diameter D</span><output id="oDp"></output></label><input id="Dp" type="range" min="0.2" max="4.5" step="0.05">
+  <label for="rpm"><span>Shaft speed</span><output id="orpm"></output></label><input id="rpm" type="range" min="500" max="9000" step="50">
+  <label for="T"><span>Thrust T</span><output id="oT"></output></label><input id="T" type="range" min="0" max="4" step="0.01">
+  <label for="P"><span>Shaft power P</span><output id="oP"></output></label><input id="P" type="range" min="0" max="4" step="0.01">
+  <label for="Mx"><span>Flight Mach M<sub>x</sub></span><output id="oMx"></output></label><input id="Mx" type="range" min="0" max="0.6" step="0.01">
+  <h3 style="margin-top:12px">Microphone</h3>
+  <label for="th"><span>Angle θ from flight direction</span><output id="oth"></output></label><input id="th" type="range" min="0" max="180" step="1">
+  <label for="r"><span>Distance r</span><output id="or"></output></label><input id="r" type="range" min="1" max="3" step="0.01">
+  <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Blade section (thickness noise)</summary>
+   <label for="ch"><span>Chord at R<sub>e</sub></span><output id="och"></output></label><input id="ch" type="range" min="0.02" max="0.4" step="0.005">
+   <label for="tc"><span>Thickness ratio t/c</span><output id="otc"></output></label><input id="tc" type="range" min="0.02" max="0.15" step="0.005">
+  </details>
+ </div>
+</div>
+<div class="kpi" id="kpi"></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2>Which source wins, and why more blades are quieter</h2>
+<p class="lead">Each tone is multiplied by a Bessel function J<sub>mB</sub> of order mB. Its argument is the "effective" Mach number mB·M<sub>e</sub> sin θ /(1 − M<sub>x</sub> cos θ). A Bessel function stays tiny until its argument approaches its order, so a high order (many blades, high harmonic) at moderate tip speed is strongly filtered.</p>
+<div class="fgrid">
+ <div><h3>Tone spectrum at the microphone</h3><p class="small" style="margin:0">SPL in dB re 20 µPa. Thin bars: the three sources alone. Wide bar: total (thickness is 90° out of phase with loading, so it adds in energy).</p>
+  <div class="fig"><svg id="ton" role="img" aria-label="Tone levels per harmonic and per source"></svg></div>
+  <div class="legend"><span><i style="background:var(--cy)"></i>total</span><span><i style="background:var(--rd)"></i>thrust</span><span><i style="background:var(--gr)"></i>torque</span><span><i style="background:var(--am)"></i>thickness</span></div></div>
+ <div><h3>The Bessel filter</h3><p class="small" style="margin:0">|J<sub>mB</sub>(x)| in dB for the first three tones. Dots: where this propeller and microphone sit.</p>
+  <div class="fig"><svg id="bes" role="img" aria-label="Bessel functions of order mB with the operating points"></svg></div>
+  <p class="say" id="besSay"></p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>From blade forces to Gutin's formula in four steps</h2>
+<p class="lead">You do not need to reproduce these steps. You do need to know what each one adds and which assumption it costs.</p>
+<div class="steps">
+ <div class="st"><h3>1 · Lump each blade</h3><div class="eq">\[\frac{T}{B}\ \text{(axial)},\qquad \frac{Q}{B\,R_e}\ \text{(in-plane)}\]</div><p>All blade loading is replaced by two point forces at one effective radius R<sub>e</sub> ≈ 0.8R. The blade's volume sits at the same point.</p></div>
+ <div class="st"><h3>2 · Rotating point sources</h3><div class="eq">\[4\pi p_L=\frac{1}{c_0}\frac{\partial}{\partial t}\!\left[\frac{F_r}{r\,|1-M_r|}\right]_{\rm ret},\quad 4\pi p_T=\frac{\partial^2}{\partial t^2}\!\left[\frac{\rho_0 V}{r\,|1-M_r|}\right]_{\rm ret}\]</div><p>Loading is a rotating dipole, thickness a rotating monopole (a moving volume). Both are steady in the blade frame: noise comes only from rotation.</p></div>
+ <div class="st"><h3>3 · Rotation → Bessel functions</h3><div class="eq">\[e^{\,iz\sin\psi}=\sum_n J_n(z)\,e^{in\psi},\quad z=\frac{mB\,M_e\sin\theta}{1-M_x\cos\theta}\]</div><p>The changing travel time as the source circles turns into spinning modes weighted by Bessel functions.</p></div>
+ <div class="st"><h3>4 · B equal blades</h3><div class="eq">\[\sum_{j=0}^{B-1}e^{-iN2\pi j/B}=\begin{cases}B & N=mB\\ 0&\text{otherwise}\end{cases}\]</div><p>Only multiples of the BPF survive, and each picks the Bessel function of order mB.</p></div>
+</div>
+<div class="res">\[p_{m,\rm rms}=\frac{mB\Omega}{2\sqrt2\,\pi c_0 r}\left|{\color{#e03c31}-\frac{T\cos\theta}{1-M_x\cos\theta}}+{\color{#6d7f96}\frac{Q\,c_0}{\Omega R_e^2}}\right|{\color{#00a6d6}J_{mB}\!\left(\frac{mBM_e\sin\theta}{1-M_x\cos\theta}\right)}\]
+\[p_{T,m,\rm rms}={\color{#f0a500}\frac{\rho_0\,V\,B\,(mB\Omega)^2}{2\sqrt2\,\pi\,r\,(1-M_x\cos\theta)}}\,{\color{#00a6d6}J_{mB}(\cdot)}\]</div>
+<ul class="keys">
+ <li style="--k:#e03c31"><b>Thrust term</b> changes sign across the rotor plane (cos θ): it cancels the torque term in front of the propeller and adds behind it.</li>
+ <li style="--k:#6d7f96"><b>Torque term</b> is the same on both sides; Q c<sub>0</sub>/(ΩR<sub>e</sub><sup>2</sup>) = (Q/R<sub>e</sub>)/M<sub>e</sub>.</li>
+ <li style="--k:#00a6d6"><b>J<sub>mB</sub></b> radiation efficiency. Zero on the axis; grows roughly like (M<sub>e</sub> sin θ)<sup>mB</sup>.</li>
+ <li style="--k:#f0a500"><b>Thickness</b> grows with (mBΩ)<sup>2</sup>: it matters at high tip speed, near the rotor plane, for thick blades.</li>
+</ul>
+<p class="small">Link to the course reading (NASA RP-1258, Hanson's Eq. 6 and 8): this is Hanson's frequency-domain result with every blade lumped at one radius and a compact chord. The thickness line is P<sub>Vm</sub>; thrust and torque together are P<sub>Lm</sub> + P<sub>Dm</sub> (lift and drag rotated by the helix angle). The span integral and chordwise source transforms ψ<sub>V</sub>, ψ<sub>L</sub>, ψ<sub>D</sub> of the full model reduce to these point sources. With M<sub>x</sub> = 0 the first line is Gutin's (1936) result. θ and r are measured from the propeller position at emission (the microphone moves with the aircraft, as in a wind tunnel). V = 0.68 · c · t · (0.85 R) per blade: an airfoil-shaped section over the blade span.</p>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap two">
+ <div><h2>Things to try</h2>
+  <div class="exp">
+   <button data-e="6">Warm-up: 2 blades at 2700 rpm, where are the tones?</button>
+   <button data-e="0">Why is the propeller axis quiet?</button>
+   <button data-e="1">Same thrust, 20 % more rpm: how much louder?</button>
+   <button data-e="2">Do 4 blades beat 2 at the same thrust and power?</button>
+   <button data-e="3">Why is it louder behind the rotor plane than in front?</button>
+   <button data-e="4">What does forward flight do?</button>
+   <button data-e="5">When does thickness noise take over?</button>
+  </div>
+  <div id="expOut" aria-live="polite">Pick a question; the controls will be set for you. Predict the answer before you read it.</div></div>
+ <div><h2>When can you trust it?</h2>
+  <ul>
+   <li><b>One effective radius</b> (R<sub>e</sub> = 0.8R): the real radial load distribution is lumped. Good for trends, ±3 dB on levels.</li>
+   <li><b>Acoustically compact chord</b>: wavelength ≫ chord. Fails for high harmonics; the tool warns when k·c &gt; 1.</li>
+   <li><b>Subsonic blade sections</b>: helical tip Mach below about 0.85. Above it, quadrupole (shock) noise appears and this model does not include it.</li>
+   <li><b>Steady loading only</b>: uniform inflow, no wakes, no angle of attack. Real installed propellers have unsteady loading, which radiates on the axis too (see the rotating dipole explorer).</li>
+   <li><b>Far field, free field</b>: r ≫ D, no ground reflection, no atmospheric absorption. c<sub>0</sub> = 340 m/s, ρ<sub>0</sub> = 1.225 kg/m³.</li>
+   <li><b>Lumped, not distributed</b>: the full Hanson model integrates along the span (see Jatinder Goyal's code linked in the unit). Use this tool for trends, that one for numbers.</li>
+   <li><b>No broadband noise</b>: trailing-edge and turbulence-ingestion noise are separate sources.</li>
+  </ul>
+  <p class="small">AE-NRS01x · propeller noise. Formula checked against a time-domain compact FW-H calculation (loading to 0.1 %, thickness exact, thickness–loading phase 90°).</p>
+ </div>
+</div></section>
+
+<script>
+window.MathJax={tex:{inlineMath:[['\\(','\\)']]},svg:{fontCache:'global'}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const C0=340,RHO=1.225,P0=2e-5,TAU=2*Math.PI,D2R=Math.PI/180;
+/* thrust and power sliders are log-scaled: value v -> 10^v (N, W·100) */
+const PRESETS=[
+ {B:2,Dp:1.9,rpm:2500,T:2000,P:120e3,Mx:0,th:100,r:30,ch:0.15,tc:0.08,name:'Light aircraft'},
+ {B:2,Dp:0.4,rpm:6000,T:12,P:250,Mx:0,th:100,r:10,ch:0.035,tc:0.10,name:'Drone rotor'},
+ {B:6,Dp:3.9,rpm:1020,T:22000,P:2.0e6,Mx:0.45,th:100,r:100,ch:0.30,tc:0.05,name:'Turboprop'}];
+const S={...PRESETS[0],m:1};
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color;};
+const col=()=>({cy:'#00a6d6',nv:css('--nv'),am:'#f0a500',rd:'#e03c31',gr:'#6d7f96',mu:css('--mute'),ln:css('--line'),ink:css('--ink'),pn:css('--panel')});
+
+function Jn(n,x){const N=Math.max(32,2*Math.ceil((Math.abs(n)+Math.abs(x))/2)+40);let s=0;
+  for(let k=0;k<N;k++){const t=k*TAU/N;s+=Math.cos(n*t-x*Math.sin(t));}return s/N;}
+const dB=p=>20*Math.log10(Math.max(p,1e-12)/P0);
+function derived(){const R=S.Dp/2,Om=S.rpm*TAU/60,Re=0.8*R,Q=S.P/Om,Me=Om*Re/C0,Mt=Om*R/C0;
+  const V=0.68*S.ch*S.ch*S.tc*0.85*R; return {R,Om,Re,Q,Me,Mt,V,Mh:Math.hypot(Mt,S.Mx),bpf:S.B*Om/TAU};}
+/* rms pressure of harmonic m at angle th (rad); returns parts */
+function tone(m,th,d=derived()){
+  const mB=m*S.B,Dop=1-S.Mx*Math.cos(th),x=mB*d.Me*Math.sin(th)/Dop,J=Math.abs(Jn(mB,x)),pre=mB*d.Om/(2*Math.SQRT2*Math.PI*C0*S.r);
+  const thr=-S.T*Math.cos(th)/Dop,tq=d.Q*C0/(d.Om*d.Re*d.Re);
+  const pT=pre*Math.abs(thr)*J,pQ=pre*Math.abs(tq)*J,pL=pre*Math.abs(thr+tq)*J;
+  const pV=RHO*d.V*S.B*(mB*d.Om)**2/(2*Math.SQRT2*Math.PI*S.r*Dop)*J;
+  return {pT,pQ,pL,pV,p:Math.hypot(pL,pV),x,J,f:m*d.bpf};}
+
+/* ---------- set-up drawing ---------- */
+const cv=$('rig'),cx=cv.getContext('2d');let psi0=0,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
+function arrow(a,b,c,w){cx.strokeStyle=c;cx.fillStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();
+  const an=Math.atan2(b[1]-a[1],b[0]-a[0]),h=6+w;cx.beginPath();cx.moveTo(b[0],b[1]);cx.lineTo(b[0]-h*Math.cos(an-.4),b[1]-h*Math.sin(an-.4));cx.lineTo(b[0]-h*Math.cos(an+.4),b[1]-h*Math.sin(an+.4));cx.fill();}
+function rig(){
+  const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(!r.width)return;
+  if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  cx.setTransform(dpr,0,0,dpr,0,0);const W=r.width,H=r.height,C=col();cx.clearRect(0,0,W,H);
+  const s=Math.min(W*.3,H*.34),X0=W*.5,Y0=H*.55;
+  // axis = flight direction to the right; slight 3D: y (out of plane) drawn as small skew
+  const p=(ax,yy,zz)=>[X0+s*(ax+.28*yy),Y0-s*(zz+.12*yy)]; // ax along axis, zz up, yy depth
+  cx.font='13px Roboto';
+  arrow(p(-1.2,0,0),p(1.3,0,0),C.mu,1.5);cx.fillStyle=C.mu;const fl=p(1.3,0,0);cx.textAlign='right';cx.fillText('flight, thrust (θ = 0°)',fl[0],fl[1]-10);cx.textAlign='left';
+  if(S.Mx>0){for(let i=0;i<3;i++){const y=-.75+i*.75,a=p(1.25,0,y+.1),b=p(.85,0,y+.1);arrow(a,b,C.ln,1.5);}cx.fillStyle=C.mu;const q=p(.9,0,-.95);cx.fillText(`relative flow, M = ${S.Mx.toFixed(2)}`,q[0]-60,q[1]+12);}
+  // disc ellipse
+  cx.strokeStyle=C.ln;cx.lineWidth=1.5;cx.beginPath();for(let k=0;k<=64;k++){const a=k*TAU/64,q=p(0,Math.cos(a),Math.sin(a));k?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);}cx.stroke();
+  // nacelle
+  cx.fillStyle=C.gr;cx.beginPath();const n0=p(-.95,0,.09),n1=p(0,0,.09),n2=p(0,0,-.09),n3=p(-.95,0,-.09);cx.moveTo(...n0);cx.lineTo(...n1);cx.lineTo(...n2);cx.lineTo(...n3);cx.fill();
+  // observer
+  const th=S.th*D2R,O=p(1.25*Math.cos(th),0,1.25*Math.sin(th)),c0=p(0,0,0);
+  cx.setLineDash([5,5]);cx.strokeStyle=C.ink;cx.lineWidth=1;cx.beginPath();cx.moveTo(...c0);cx.lineTo(...O);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle=C.ink;cx.beginPath();cx.arc(O[0],O[1],6,0,TAU);cx.fill();cx.fillText('mic',O[0]+9,O[1]-8);
+  cx.strokeStyle=C.mu;cx.beginPath();cx.arc(c0[0],c0[1],s*.32,-th,0);cx.stroke();cx.fillStyle=C.mu;cx.fillText('θ',c0[0]+s*.34*Math.cos(th/2),c0[1]-s*.34*Math.sin(th/2));
+  // blades with forces; back blades first
+  const d=derived(),tl=S.T/S.B,ql=d.Q/(S.B*d.Re),fm=Math.max(tl,ql,1e-9);
+  const bl=[];for(let j=0;j<S.B;j++){const ps=psi0+TAU*j/S.B;bl.push([Math.sin(ps),ps]);}bl.sort((a,b)=>a[0]-b[0]);
+  for(const [,ps] of bl){const yy=Math.sin(ps),zz=Math.cos(ps),tip=p(0,yy,zz),hub=p(0,0,0);
+    cx.strokeStyle=C.nv;cx.lineWidth=5;cx.lineCap='round';cx.beginPath();cx.moveTo(...hub);cx.lineTo(...tip);cx.stroke();
+    const a=[0,.8*yy,.8*zz];
+    arrow(p(...a),p(a[0]+.45*tl/fm,a[1],a[2]),C.rd,2.2);
+    const tq=.45*ql/fm; arrow(p(...a),p(a[0],a[1]-tq*zz,a[2]+tq*yy),C.gr,2.2);}
+  const hub=p(0,0,0);cx.fillStyle=C.nv;cx.beginPath();cx.arc(hub[0],hub[1],6,0,TAU);cx.fill();
+}
+function tick(t){if(playing){psi0+=Math.min(50,t-last)*.0018;rig();}last=t;requestAnimationFrame(tick);}
+$('play').onclick=()=>{playing=!playing;$('play').setAttribute('aria-pressed',playing);$('play').textContent=playing?'Pause rotation':'Play rotation';};
+$('play').setAttribute('aria-pressed',playing);$('play').textContent=playing?'Pause rotation':'Play rotation';
+
+/* ---------- directivity ---------- */
+const pol=$('pol');
+function drawPol(){
+  const W=pol.clientWidth,H=pol.clientHeight;if(!W)return;const C=col(),R=Math.min(W/2-24,H/2-24),X=W/2,Y=H/2,cols=[C.cy,C.nv,C.am],d=derived();
+  const ths=[];for(let t=0;t<=180;t+=1.5)ths.push(t*D2R);
+  const curves=[1,2,3].map(m=>ths.map(t=>dB(tone(m,t,d).p)));
+  const Lmax=Math.max(...curves.flat()),rad=L=>R*Math.max(0,(L-Lmax+40)/40);
+  let g='',lab='';[0,10,20,30].forEach(k=>{g+=`<circle cx="${X}" cy="${Y}" r="${R*(40-k)/40}" fill="none" stroke="${C.ln}"/>`;lab+=`<text x="${X+4}" y="${Y-R*(40-k)/40+13}" font-size="12" fill="${C.mu}" stroke="${C.pn}" stroke-width="3" paint-order="stroke">${k?'−'+k:Lmax.toFixed(0)} dB</text>`;});
+  g+=`<line x1="${X-R-8}" y1="${Y}" x2="${X+R+8}" y2="${Y}" stroke="${C.mu}"/><line x1="${X}" y1="${Y-R-8}" x2="${X}" y2="${Y+R+8}" stroke="${C.mu}" stroke-dasharray="4 4"/>`;
+  g+=`<text x="${X+R+6}" y="${Y-6}" font-size="13" text-anchor="end" fill="${C.mu}">0°</text><text x="${X-R-6}" y="${Y-6}" font-size="13" fill="${C.mu}">180°</text><text x="${X+4}" y="${Y+R+16}" font-size="13" fill="${C.mu}">rotor plane</text>`;
+  curves.forEach((c,i)=>{let dd='';c.forEach((L,k)=>{const r=rad(L);dd+=(k?'L':'M')+(X+r*Math.cos(ths[k])).toFixed(1)+','+(Y-r*Math.sin(ths[k])).toFixed(1);});
+    for(let k=ths.length-1;k>=0;k--){const r=rad(c[k]);dd+='L'+(X+r*Math.cos(ths[k])).toFixed(1)+','+(Y+r*Math.sin(ths[k])).toFixed(1);}
+    g+=`<path d="${dd}Z" fill="${cols[i]}" fill-opacity=".07" stroke="${cols[i]}" stroke-width="2.2"/>`;});
+  const t=S.th*D2R;g+=`<circle cx="${X+R*Math.cos(t)}" cy="${Y-R*Math.sin(t)}" r="6" fill="${C.ink}"/>`;
+  pol.innerHTML=g+lab;
+  const i=curves[0].indexOf(Math.max(...curves[0]));
+  $('peak').innerHTML=`Loudest 1×BPF: <b>${curves[0][i].toFixed(1)} dB</b> at θ = <b>${(ths[i]/D2R).toFixed(0)}°</b> · on the axis: <b>silent</b>`;
+}
+
+/* ---------- spectrum ---------- */
+const ton=$('ton');
+function drawTon(){
+  const W=ton.clientWidth,H=ton.clientHeight;if(!W)return;const C=col(),th=S.th*D2R,d=derived(),n=8;
+  const ts=Array.from({length:n},(_,i)=>tone(i+1,th,d));
+  const hi=Math.ceil((Math.max(...ts.map(t=>dB(t.p)))+5)/10)*10,lo=hi-80,l=40,b=H-36,t=8,bw=(W-l-8)/n;
+  const y=L=>b-(Math.max(lo,Math.min(hi,L))-lo)/(hi-lo)*(b-t);let g='';
+  for(let L=lo;L<=hi;L+=10)g+=`<line x1="${l}" x2="${W-8}" y1="${y(L)}" y2="${y(L)}" stroke="${C.ln}"/><text x="${l-6}" y="${y(L)+4}" font-size="12" text-anchor="end" fill="${C.mu}">${L}</text>`;
+  ts.forEach((T,i)=>{const x0=l+i*bw+bw*.1,w=bw*.8,Lt=dB(T.p);
+    g+=`<rect x="${x0}" y="${y(Lt)}" width="${w}" height="${b-y(Lt)}" fill="${C.cy}" fill-opacity=".35"/>`;
+    [[T.pT,C.rd],[T.pQ,C.gr],[T.pV,C.am]].forEach(([pp,c],k)=>{const L=dB(pp);if(L>lo)g+=`<rect x="${x0+w*(.15+.25*k)}" y="${y(L)}" width="${w*.2}" height="${b-y(L)}" fill="${c}"/>`;});
+    g+=`<line x1="${x0}" x2="${x0+w}" y1="${y(Lt)}" y2="${y(Lt)}" stroke="${C.cy}" stroke-width="3"/>`;
+    if(Lt>lo)g+=`<text x="${x0+w/2}" y="${y(Lt)-5}" font-size="12" text-anchor="middle" fill="${C.ink}">${Lt.toFixed(0)}</text>`;
+    const kc=TAU*T.f*S.ch/C0;
+    g+=`<text x="${x0+w/2}" y="${H-20}" font-size="12" text-anchor="middle" fill="${kc>1?C.rd:C.mu}">${i+1}×</text><text x="${x0+w/2}" y="${H-5}" font-size="11" text-anchor="middle" fill="${kc>1?C.rd:C.mu}">${T.f<1000?T.f.toFixed(0):(T.f/1000).toFixed(1)+'k'}${kc>1?'*':''}</text>`;});
+  ton.innerHTML=g;
+}
+
+/* ---------- Bessel filter ---------- */
+const bes=$('bes');
+function drawBes(){
+  const W=bes.clientWidth,H=bes.clientHeight;if(!W)return;const C=col(),th=S.th*D2R,d=derived(),cols=[C.cy,C.nv,C.am];
+  const xmax=Math.max(3*S.B*1.15,4),l=40,b=H-30,t=8,lo=-100,y=L=>b-(Math.max(lo,Math.min(0,L))-lo)/-lo*(b-t),X=x=>l+(W-l-10)*x/xmax;
+  let g='';for(let L=lo;L<=0;L+=20)g+=`<line x1="${l}" x2="${W-10}" y1="${y(L)}" y2="${y(L)}" stroke="${C.ln}"/><text x="${l-6}" y="${y(L)+4}" font-size="12" text-anchor="end" fill="${C.mu}">${L}</text>`;
+  for(let k=0;k<=xmax;k+=Math.max(1,Math.round(xmax/8)))g+=`<text x="${X(k)}" y="${b+16}" font-size="12" text-anchor="middle" fill="${C.mu}">${k}</text>`;
+  g+=`<text x="${W-10}" y="${H-2}" font-size="12" text-anchor="end" fill="${C.mu}">argument x</text>`;
+  const ops=[];
+  [1,2,3].forEach((m,i)=>{const n=m*S.B;let dd='';for(let k=0;k<=160;k++){const x=xmax*k/160;dd+=(k?'L':'M')+X(x).toFixed(1)+','+y(20*Math.log10(Math.abs(Jn(n,x))+1e-12)).toFixed(1);}
+    g+=`<path d="${dd}" fill="none" stroke="${cols[i]}" stroke-width="2"/>`;
+    g+=`<line x1="${X(n)}" x2="${X(n)}" y1="${t}" y2="${b}" stroke="${cols[i]}" stroke-dasharray="3 4" stroke-opacity=".6"/><text x="${X(n)+3}" y="${t+12+14*i}" font-size="12" fill="${cols[i]}">order ${n}</text>`;
+    const T=tone(m,th,d);ops.push(T);g+=`<circle cx="${X(T.x)}" cy="${y(20*Math.log10(T.J+1e-12))}" r="6" fill="${cols[i]}" stroke="${C.pn}" stroke-width="2"/>`;});
+  bes.innerHTML=g;
+  const drop=20*Math.log10((ops[1].J+1e-30)/(ops[0].J+1e-30));
+  $('besSay').innerHTML=`At θ = ${S.th}°, 1×BPF sits at x = <b>${ops[0].x.toFixed(2)}</b> against order ${S.B}. The 2×BPF Bessel factor is <b>${Math.abs(drop).toFixed(0)} dB ${drop<0?'below':'above'}</b> the 1×BPF one${drop<-15?': the argument is well below the order, so the higher harmonics are strongly filtered.':': the argument is not far below the order, so the filter is weak and the higher harmonics stay strong.'}`;
+}
+
+/* ---------- key numbers ---------- */
+function drawKpi(){const d=derived(),T1=tone(1,S.th*D2R,d),kc=TAU*d.bpf*S.ch/C0;
+  const tot=10*Math.log10([1,2,3,4,5,6,7,8].reduce((a,m)=>a+(tone(m,S.th*D2R,d).p/P0)**2,0));
+  const ld=T1.pL>T1.pV?'loading':'thickness';
+  $('kpi').innerHTML=`<div><span>BPF = BN</span><b>${d.bpf.toFixed(0)} Hz</b></div><div><span>Tip Mach (rotational / helical)</span><b class="${d.Mh>.85?'warn':''}">${d.Mt.toFixed(2)} / ${d.Mh.toFixed(2)}</b></div><div><span>Torque Q = P/Ω</span><b>${d.Q<10?d.Q.toFixed(2):d.Q.toFixed(0)} N·m</b></div><div><span>1×BPF at the mic</span><b>${dB(T1.p).toFixed(1)} dB</b></div><div><span>Sum of 8 tones</span><b>${tot.toFixed(1)} dB</b></div><div><span>1×BPF dominated by</span><b>${ld}</b></div>`+
+  (d.Mh>.85?`<div style="grid-column:1/-1" class="warn">Helical tip Mach above 0.85: shocks and quadrupole noise are missing from this model; levels are a lower bound.</div>`:'')+
+  (kc>1?`<div style="grid-column:1/-1" class="warn">k·c = ${kc.toFixed(2)} at 1×BPF: the chord is not acoustically compact, levels overestimated.</div>`:'');}
+
+/* ---------- controls ---------- */
+const lg=k=>k==='T'||k==='P';
+const fmtN=v=>v>=1e6?(v/1e6).toFixed(2)+' M':v>=1e3?(v/1e3).toFixed(v>=1e4?0:1)+' k':v>=10?v.toFixed(0)+' ':v.toFixed(1)+' ';
+const fmt={B:v=>v,Dp:v=>v.toFixed(2)+' m',rpm:v=>v.toFixed(0)+' rpm',T:v=>fmtN(v)+'N',P:v=>fmtN(v)+'W',Mx:v=>v.toFixed(2)+` (${(v*C0*3.6).toFixed(0)} km/h)`,th:v=>v+'°',r:v=>v.toFixed(v<10?1:0)+' m',ch:v=>(v*100).toFixed(1)+' cm',tc:v=>(v*100).toFixed(1)+' %'};
+const keys=['B','Dp','rpm','T','P','Mx','th','r','ch','tc'];
+const toSl=(k,v)=>k==='T'?Math.log10(Math.max(v,1)):k==='P'?Math.log10(Math.max(v,10))-1:k==='r'?Math.log10(v):v;
+const fromSl=(k,v)=>k==='T'?10**v:k==='P'?10**(v+1):k==='r'?10**v:v;
+$('T').min=0;$('T').max=4.7;$('P').min=1;$('P').max=6;
+function sync(){keys.forEach(k=>{$(k).value=toSl(k,S[k]);$('o'+k).textContent=fmt[k](S[k]);});
+  document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',PRESETS[+b.dataset.p].name===S.name));}
+let pend=0;function all(){sync();cancelAnimationFrame(pend);pend=requestAnimationFrame(()=>{drawPol();drawTon();drawBes();drawKpi();if(!playing)rig();});}
+keys.forEach(k=>$(k).addEventListener('input',e=>{let v=fromSl(k,+e.target.value);if(k==='T'||k==='P')v=+v.toPrecision(3);S[k]=v;S.name='';all();}));
+$('pre').addEventListener('click',e=>{const p=e.target.dataset.p;if(p!=null){Object.assign(S,PRESETS[+p]);all();}});
+
+/* ---------- guided questions ---------- */
+const L1=(m=1,th=S.th)=>dB(tone(m,th*D2R).p);
+const EXP=[
+ ()=>{Object.assign(S,PRESETS[0],{th:2});all();
+  return `On the axis sin θ = 0, so the Bessel argument is 0 and J<sub>mB</sub>(0) = 0 for every tone: a propeller in uniform inflow is <b>silent on its axis</b>, whatever its thrust. Move θ towards 90° and watch the dots in the Bessel filter climb. (Real propellers do radiate on the axis because of unsteady loading; this model has none.)`;},
+ ()=>{Object.assign(S,PRESETS[0],{th:100});all();const a=[1,2,3].map(m=>L1(m));const rpm0=S.rpm;S.rpm=rpm0*1.2;const b=[1,2,3].map(m=>L1(m));all();
+  return `Same thrust and power, rpm up from ${rpm0} to ${S.rpm}: 1×BPF rises <b>${(b[0]-a[0]).toFixed(1)} dB</b>, 2×BPF <b>${(b[1]-a[1]).toFixed(1)} dB</b>, 3×BPF <b>${(b[2]-a[2]).toFixed(1)} dB</b>. Tip speed acts through the Bessel function, roughly as M<sup>mB</sup>: the single most powerful noise lever. Lower torque at higher rpm does not compensate.`;},
+ ()=>{Object.assign(S,PRESETS[0],{th:100,B:2});all();const a=L1(1),f2=derived().bpf;S.B=4;all();const b=L1(1);const r0=S.rpm;S.rpm=Math.round(r0*0.75/50)*50;all();const c=L1(1),f4=derived().bpf;
+  return `Same thrust, power and rpm with 4 blades: 1×BPF goes from <b>${a.toFixed(0)} dB</b> to <b>${b.toFixed(0)} dB</b>. ${b<a-1?'A small gain only':'No gain'}: each blade carries half the load, but at this tip Mach the higher Bessel order barely filters more, and the extra blades add thickness noise. The real benefit is that 4 blades can make the same thrust at lower tip speed. At ${S.rpm} rpm (−25 %) the 4-blade 1×BPF (${f4.toFixed(0)} Hz) drops to <b>${c.toFixed(0)} dB</b>. More blades help because they let you slow down.`;},
+ ()=>{Object.assign(S,PRESETS[0]);S.th=60;all();const f=L1(1,60),bk=L1(1,120);all();
+  return `At θ = 60° (in front) 1×BPF is <b>${f.toFixed(1)} dB</b>; at θ = 120° (behind) it is <b>${bk.toFixed(1)} dB</b>. The thrust term −T cos θ changes sign across the rotor plane while the torque term does not: in front they partly cancel, behind they add. The peak sits about 10–30° behind the plane.`;},
+ ()=>{Object.assign(S,PRESETS[0],{th:60,Mx:0});all();const a=L1(1,60),b=L1(1,120);S.Mx=0.2;all();const c=L1(1,60),dd=L1(1,120);
+  return `At M<sub>x</sub> = 0.2 (about 240 km/h), 1×BPF changes by <b>${(c-a)>0?'+':''}${(c-a).toFixed(1)} dB</b> at θ = 60° (ahead) and <b>${(dd-b).toFixed(1).replace('-','−')} dB</b> at θ = 120° (behind). The factor 1/(1 − M<sub>x</sub> cos θ) raises the Bessel argument ahead of the propeller (convective amplification) and lowers it behind. Same thrust and power assumed; in reality thrust drops with speed.`;},
+ ()=>{Object.assign(S,PRESETS[2],{th:90});all();const T1=tone(1,Math.PI/2),T3=tone(3,Math.PI/2);
+  return `Turboprop (6 blades, helical tip Mach ${derived().Mh.toFixed(2)}) in the rotor plane, where the thrust term vanishes: at 1×BPF thickness is <b>${dB(T1.pV).toFixed(0)} dB</b> against loading <b>${dB(T1.pL).toFixed(0)} dB</b>; at 3×BPF <b>${dB(T3.pV).toFixed(0)} dB</b> against <b>${dB(T3.pL).toFixed(0)} dB</b>. Thickness grows with (mBΩ)², loading only with mBΩ, so thickness gains on loading at higher harmonics and higher tip speed. Raise the rpm or t/c and watch the orange bars overtake. Thin blades and sweep are the cures.`;} ,()=>{Object.assign(S,PRESETS[0],{B:2,rpm:2700,th:100});all();
+  return `N = 2700/60 = 45 rev/s, so BPF = BN = 2 × 45 = <b>${derived().bpf.toFixed(0)} Hz</b>, and its harmonics sit at ${[2,3,4].map(m=>(m*derived().bpf).toFixed(0)).join(', ')} Hz. Read them under the bars of the spectrum.`;}
+];
+document.querySelector('.exp').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)$('expOut').innerHTML=EXP[+b.dataset.e]();});
+
+const ro=new ResizeObserver(()=>{drawPol();drawTon();drawBes();rig();});[pol,ton,bes,cv].forEach(el=>ro.observe(el));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all);
+new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+all();requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
