@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seeing or hearing sound</title>
+<meta name="claude:search" content="Four-minute animated lecture for an aeroacoustics noise-reduction course: getting flow information from sound and predicting sound from measured flow. Eight captioned scenes cover Lighthill, Curle and FW-H sources, surface microphones on a propeller pylon, PIV with the Amiet model, Powell source maps in a jet and serrated trailing edges, followed by a two-microphone cross-correlation lab and a short quiz.">
+<style>
+/* AE-NRS01x 4.0 "Seeing or Hearing". Animated short lecture built from the 4.0 slides (Aeroacoustics.pdf, 27 slides).
+   Part 1: 8 animated scenes with captions (play / pause / step). Part 2: two-microphone lab. Part 3: quick check.
+   Colours: TU Delft cyan #00a6d6, navy #0c2340. Font: Arial (matches the NRS 2027 text look). Offline, no external files. */
+:root{--cy:#00a6d6;--nv:#0c2340;--ink:#1f2a37;--mute:#56657a;--line:#d3e2ec;--panel:#f2f8fb;--rd:#e03c31;--am:#f0a500;--gr:#2e9d5b}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Arial,Helvetica,sans-serif}
+h2{color:var(--nv);font-size:26px;margin:0 0 .3em}h3{color:var(--cy);font-size:19px;margin:.2em 0 .4em}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 16px}
+.lead{color:var(--mute);max-width:72ch;margin:0 0 14px}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.cap{position:absolute;left:4%;right:4%;bottom:3.5%;background:rgba(12,35,64,.88);color:#fff;border-radius:8px;padding:.55em .9em;font-size:clamp(12px,1.75vw,19px);line-height:1.4;min-height:2.6em;transition:opacity .3s}
+.cap:empty,.nocap .cap{opacity:0}
+.stage:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border:0;border-radius:0;background:#fff;display:flex;align-items:center;justify-content:center}
+.stage:fullscreen canvas{position:relative;inset:auto;width:min(100vw,177.78vh);height:auto;aspect-ratio:16/9}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+button{font:600 14px Arial,sans-serif;border:1px solid var(--cy);background:#fff;color:var(--nv);border-radius:6px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.dots{display:flex;gap:5px;flex-wrap:wrap}
+.dots button{min-height:32px;padding:4px 9px;font-weight:400;font-size:13px}
+.prog{flex:1 1 160px;height:6px;background:var(--line);border-radius:3px;overflow:hidden;min-width:120px}
+.prog i{display:block;height:100%;width:0;background:var(--cy)}
+.time{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-top:10px}
+@media (max-width:820px){.lab{grid-template-columns:1fr}}
+.lab canvas{width:100%;height:auto;display:block;background:#fff;border-radius:8px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;margin-top:10px}
+.ctl output{font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.kpi div{background:#fff;border-radius:8px;padding:8px}.kpi b{display:block;font-size:20px;color:var(--nv)}.kpi span{font-size:12.5px;color:var(--mute)}
+.try{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.note{font-size:14px;color:var(--mute);margin-top:8px}
+.q{margin:14px 0;padding:12px 14px;background:var(--panel);border-radius:10px}
+.q p{margin:0 0 8px;font-weight:700;color:var(--nv)}
+.q .opts{display:flex;flex-wrap:wrap;gap:6px}
+.q .fb{margin-top:8px;font-size:14.5px;min-height:1.2em}
+.ok{color:var(--gr)}.no{color:var(--rd)}
+details{margin-top:14px}summary{cursor:pointer;color:var(--nv);font-weight:700}
+body.video .wrap{max-width:none;padding:0}body.video .stage{border:0;border-radius:0;width:100vw;height:100vh;aspect-ratio:auto}
+body.video .bar,body.video .after,body.video h2,body.video .lead{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h2>Seeing or hearing sound?</h2>
+<p class="lead">A four-minute animated version of the 4.0 lecture. Press play, or step through the scenes. Below it, try the two-microphone lab and the quick check.</p>
+
+<div class="stage" id="stage"><canvas id="cv" width="1920" height="1080" aria-label="Animated lecture"></canvas><div class="cap" id="cap" aria-live="polite"></div></div>
+<div class="bar">
+  <button id="play" aria-label="Play">▶ Play</button>
+  <button id="prev" aria-label="Previous scene">◀</button>
+  <button id="next" aria-label="Next scene">▶▶</button>
+  <div class="prog"><i id="progi"></i></div>
+  <span class="time" id="time">0:00 / 0:00</span>
+  <button id="cc" aria-pressed="true" title="Show or hide captions">CC</button>
+  <button id="fs" title="Full screen (keys: space = play/pause, ← → = scenes, Esc = exit)">⛶ Full screen</button>
+</div>
+<div class="bar dots" id="dots"></div>
+
+<div class="after">
+<h2 style="margin-top:28px">Try it: listen to the flow with two microphones</h2>
+<p class="lead">Two surface microphones sit a distance Δx apart in the flow direction. Eddies pass the first one, then the second. The peak of the cross-correlation gives the travel time τ, so the convective velocity is U<sub>c</sub> = Δx / τ. This is how the propeller-pylon study turned microphone data into a flow quantity.</p>
+<div class="lab">
+  <div class="card"><canvas id="lab" width="1400" height="900" aria-label="Microphone signals and cross-correlation"></canvas></div>
+  <div class="card ctl">
+    <h3>Settings</h3>
+    <label><span>True convective velocity U<sub>c</sub></span> <output id="oU"></output></label><input id="sU" type="range" min="5" max="60" step="1" value="25">
+    <label>Microphone spacing Δx <output id="oX"></output></label><input id="sX" type="range" min="2" max="80" step="1" value="20">
+    <label><span>Sampling rate f<sub>s</sub></span> <output id="oF"></output></label><input id="sF" type="range" min="0" max="3" step="1" value="1">
+    <label>Electronic noise <output id="oN"></output></label><input id="sN" type="range" min="0" max="100" step="5" value="20">
+    <label style="justify-content:flex-start;gap:8px"><input id="sI" type="checkbox"> Sub-sample peak interpolation</label>
+    <div class="kpi">
+      <div><b id="kTau">–</b><span>true τ = Δx/U<sub>c</sub></span></div>
+      <div><b id="kTauE">–</b><span>measured τ (peak)</span></div>
+      <div><b id="kU">–</b><span>measured U<sub>c</sub></span></div>
+      <div><b id="kErr">–</b><span>error</span></div>
+    </div>
+    <h3 style="margin-top:14px">Things to try</h3>
+    <div class="try">
+      <button data-p="close">Mics too close</button>
+      <button data-p="far">Mics too far apart</button>
+      <button data-p="fix">Fix the close pair</button>
+      <button id="regen">New recording</button>
+    </div>
+    <p class="note" id="hint">Model: eddies of about 8 mm convect at U<sub>c</sub> and lose coherence over about 30 mm. Microphone 2 hears a delayed, partly decorrelated copy of microphone 1.</p>
+  </div>
+</div>
+
+<h2 style="margin-top:28px">Quick check: which technique would you pick?</h2>
+<div id="quiz"></div>
+
+<details><summary>Sources on the slides</summary>
+<p class="note">Lighthill (1952); Curle (1955); Ffowcs Williams and Hawkings (1969); Amiet (1976); Roger and Moreau (2005, 2010); Brooks et al. (1989); Pröbsting (2013); Violato (2013); Azarpeyvand et al. (2013); Gruber (2013); Schneiders et al. (2016); Lyu et al. (2016); Ragni (2017); Arce León et al. (2016, 2017). The scenes are simplified sketches of the slide figures, not measured data. The two-microphone lab uses synthetic signals.</p>
+</details>
+</div>
+</div>
+
+<script>
+"use strict";
+const CY='#00a6d6',NV='#0c2340',INK='#1f2a37',MU='#56657a',LN='#d3e2ec',PN='#f2f8fb',RD='#e03c31',AM='#f0a500',GR='#2e9d5b';
+const cv=document.getElementById('cv'),g=cv.getContext('2d');const W=1920,H=1080;
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const pr=(t,a,b)=>cl((t-a)/(b-a));                 // progress 0..1 between a and b
+const ez=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;     // ease in-out
+const fa=(t,a,d=.8)=>ez(pr(t,a,a+d));              // fade-in starting at a
+function txt(s,x,y,o={}){g.save();g.globalAlpha*=o.a??1;g.fillStyle=o.c||INK;g.font=`${o.b?'bold ':''}${o.s||34}px Arial, Helvetica, sans-serif`;g.textAlign=o.al||'left';g.textBaseline=o.bl||'alphabetic';g.fillText(s,x,y);g.restore();}
+function wrapTxt(s,x,y,w,o={}){g.save();g.font=`${o.b?'bold ':''}${o.s||30}px Arial`;const words=s.split(' ');let line='',yy=y;const lh=(o.s||30)*1.3;for(const wd of words){const t=line?line+' '+wd:wd;if(g.measureText(t).width>w&&line){txt(line,x,yy,o);line=wd;yy+=lh}else line=t}if(line)txt(line,x,yy,o);g.restore();return yy+lh}
+function rr(x,y,w,h,r,fill,stroke,lw=3){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function circ(x,y,r,fill,stroke,lw=3){g.beginPath();g.arc(x,y,Math.max(r,0),0,7);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function line(pts,c,lw=3,dash){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.strokeStyle=c;g.lineWidth=lw;g.setLineDash(dash||[]);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c,lw=5,hs=20){line([[x1,y1],[x2,y2]],c,lw);const a=Math.atan2(y2-y1,x2-x1);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-hs*Math.cos(a-.4),y2-hs*Math.sin(a-.4));g.lineTo(x2-hs*Math.cos(a+.4),y2-hs*Math.sin(a+.4));g.closePath();g.fillStyle=c;g.fill()}
+function mic(x,y,s=1,c=NV){g.save();g.translate(x,y);g.scale(s,s);rr(-12,-30,24,40,12,c);line([[-20,0],[-20,8],[0,22],[20,8],[20,0]],c,4);line([[0,22],[0,38]],c,4);line([[-14,38],[14,38]],c,4);g.restore()}
+function rings(x,y,t,c,n=4,sp=60,maxR=260,a=1,period=1.2){for(let k=0;k<n;k++){const ph=((t/period)+k/n)%1;const r=ph*maxR;g.save();g.globalAlpha=a*(1-ph)*.9;circ(x,y,r,null,c,4);g.restore()}}
+function vortex(x,y,r,rot,c=CY,a=1){g.save();g.globalAlpha*=a;g.translate(x,y);g.rotate(rot);g.strokeStyle=c;g.lineWidth=4;g.beginPath();for(let k=0;k<=60;k++){const th=k/60*4*Math.PI;const rr_=r*k/60;g.lineTo(rr_*Math.cos(th),rr_*Math.sin(th))}g.stroke();g.restore()}
+// seeded random for repeatable particle fields
+function rng(s){return()=>{s=(s*16807)%2147483647;return(s-1)/2147483646}}
+const R1=rng(7),PART=[...Array(260)].map(()=>[R1(),R1()]);
+
+/* ---------- header: course tag + direction chips ---------- */
+function header(dir,title,t){
+  txt('NRS · 4  Seeing or hearing',70,70,{s:26,c:MU});
+  const chips=[['SOUND → FLOW','s2f',1210],['FLOW → SOUND','f2s',1540]];
+  for(const[l,k,x]of chips){const on=dir===k||dir==='both';rr(x,38,300,50,25,on?CY:'#fff',on?CY:LN,2);txt(l,x+150,72,{s:24,b:1,al:'center',c:on?'#fff':MU})}
+  if(title)txt(title,70,150,{s:54,b:1,c:NV,a:fa(t,0,.6)});
+}
+
+/* ---------- scenes ---------- */
+const S=[];
+// 1 Hook
+S.push({name:'Hear, localise, see',dir:'both',dur:24,
+ cap:[[0,'Three ways to get information out of an aeroacoustic experiment.'],[3,'With one microphone we can hear the sound: level and spectrum, but not where it comes from.'],[9,'With a beamforming array of many microphones we can hear and localise the source.'],[15,'With Particle Image Velocimetry, PIV, we can see the flow itself and quantify the velocity field.'],[20,'This lecture goes both ways: from sound to flow, and from flow to sound.']],
+ draw(t){header('both','Seeing or hearing sound?',t);
+  const P=[[70,'Hear','one microphone',3],[680,'Hear + localise','beamforming array',9],[1290,'See + quantify','Particle Image Velocimetry',15]];
+  P.forEach(([x,h,sub,t0],i)=>{const a=fa(t,t0-.5);if(a<=0)return;g.save();g.globalAlpha=a;rr(x,200,560,480,18,PN);g.save();g.beginPath();g.roundRect(x,200,560,480,18);g.clip();txt(h,x+280,262,{s:40,b:1,al:'center',c:NV});txt(sub,x+280,302,{s:28,al:'center',c:MU});
+   const cx=x+280,cy=480;
+   if(i===0){circ(x+120,cy,22,RD);rings(x+120,cy,t,RD,4,60,320,.7);mic(x+440,cy,1.3);
+     const pts=[];for(let k=0;k<180;k++){const tt=k/180;pts.push([x+60+tt*440,cy+140+30*Math.sin(tt*30-t*8)*Math.exp(-((tt-.5)**2)*6)])}line(pts,NV,3)}
+   if(i===1){const n=48;for(let k=0;k<n;k++){const r=12*Math.sqrt(k)*1.9,th=k*2.4;circ(cx+r*Math.cos(th),cy+40+r*Math.sin(th),7,NV)}
+     const m=pr(t,11,14);const gr=g.createRadialGradient(cx-70,cy-30,0,cx-70,cy-30,110);gr.addColorStop(0,`rgba(224,60,49,${.85*m})`);gr.addColorStop(.5,`rgba(240,165,0,${.45*m})`);gr.addColorStop(1,'rgba(240,165,0,0)');g.fillStyle=gr;g.fillRect(x,320,560,360);
+     if(m>.9)txt('source',cx-70,cy-112,{s:24,al:'center',c:RD,b:1})}
+   if(i===2){for(const[px,py]of PART){const X=x+30+px*500,Y=340+py*320;const dx=X-cx,dy=Y-cy;const r2=dx*dx+dy*dy;const u=60*Math.exp(-r2/22000);const ang=Math.atan2(dy,dx)+Math.PI/2;const sh=(t*40)%500;circ(x+30+((px*500+sh*(1-u/60))%500),Y,3,'#7a8ca3')}
+     for(let gx=0;gx<7;gx++)for(let gy=0;gy<5;gy++){const X=x+70+gx*70,Y=360+gy*70;const dx=X-cx,dy=Y-cy;const r2=dx*dx+dy*dy;const s=Math.exp(-r2/26000);const ux=26+70*s*(-dy)/Math.sqrt(r2+1)*1.2,uy=70*s*dx/Math.sqrt(r2+1)*1.2;arrow(X,Y,X+ux*.8,Y+uy*.8,CY,3,10)}}
+   g.restore();g.restore()});
+  const a=fa(t,20);if(a>0){g.save();g.globalAlpha=a;txt('Sound → flow: what does the sound tell us about the flow?',960,728,{s:30,al:'center',c:CY,b:1});arrow(330,748,1590,748,CY,7,26);arrow(1590,790,330,790,NV,7,26);txt('Flow → sound: can a measured flow predict the sound?',960,840,{s:30,al:'center',c:NV,b:1});g.restore()}
+ }});
+// 2 Where sound comes from
+S.push({name:'Where flow sound comes from',dir:'f2s',dur:30,
+ cap:[[0,'Everything starts with Lighthill, 1952. He rearranged the exact equations of mass and momentum into a wave equation.'],[7,'The right-hand side is the Lighthill tensor. Fluctuating Reynolds stresses, convection of momentum, act as quadrupole sources in the flow.'],[15,'Curle, 1955, added solid surfaces at rest: they show up as dipoles on the surface.'],[22,'Ffowcs Williams and Hawkings, 1969, extended this to moving and deforming surfaces, such as propeller blades.']],
+ draw(t){header('f2s','Where does flow sound come from?',t);
+  const a0=fa(t,.5);g.save();g.globalAlpha=a0;rr(70,190,1780,150,16,PN);
+  txt('∂²ρ′/∂t²  −  c₀² ∇²ρ′  =  ∂²Tᵢⱼ / ∂xᵢ∂xⱼ',960,265,{s:48,al:'center',c:NV,b:1});
+  txt('Tᵢⱼ = ρuᵢuⱼ + (p′ − c₀²ρ′)δᵢⱼ − τᵢⱼ      Reynolds stresses  ·  non-isentropic effects  ·  viscous stresses',960,318,{s:26,al:'center',c:MU});g.restore();
+  const cols=[[70,'Lighthill 1952','Quadrupoles in the flow',3],[680,'Curle 1955','+ dipoles on surfaces at rest',15],[1290,'Ffowcs Williams–Hawkings 1969','+ moving, deforming surfaces',22]];
+  cols.forEach(([x,h,sub,t0],i)=>{const a=fa(t,t0);if(a<=0)return;g.save();g.globalAlpha=a;rr(x,370,560,480,18,'#fff',LN,3);txt(h,x+280,430,{s:32,b:1,al:'center',c:NV});txt(sub,x+280,470,{s:27,al:'center',c:CY});
+   const cx=x+280,cy=650,ph=Math.sin(t*5);
+   if(i===0){g.beginPath();for(let k=0;k<=200;k++){const th=k/200*2*Math.PI;const r=(55+95*Math.abs(Math.cos(2*th)))*(1+.15*ph);g.lineTo(cx+r*Math.cos(th),cy+r*Math.sin(th))}g.closePath();g.fillStyle='rgba(0,166,214,.15)';g.fill();g.strokeStyle=CY;g.lineWidth=3;g.stroke();
+     for(let s of[-1,1]){vortex(cx+s*28,cy,24,t*4*s,NV)}}
+   if(i===1){g.beginPath();for(let k=0;k<=200;k++){const th=k/200*2*Math.PI;const r=150*Math.abs(Math.sin(th))*(1+.15*ph);g.lineTo(cx+r*Math.cos(th),cy+r*Math.sin(th))}g.closePath();g.fillStyle='rgba(0,166,214,.15)';g.fill();g.strokeStyle=CY;g.lineWidth=3;g.stroke();
+     rr(cx-150,cy-8,300,16,8,NV);vortex(cx-60+((t*60)%200)-100,cy-40,22,t*5,AM)}
+   if(i===2){const ang=t*3;g.save();g.translate(cx-60,cy);for(let b=0;b<3;b++){g.rotate(2*Math.PI/3);rr(0,-10,130,20,10,NV)}g.restore();circ(cx-60,cy,16,AM);
+     for(let k=0;k<4;k++){const ph2=((t/1.2)+k/4)%1;const r=ph2*170;g.save();g.globalAlpha=(1-ph2)*.8;g.beginPath();g.ellipse(cx-60+r*.35,cy,r,r*.92,0,0,7);g.strokeStyle=RD;g.lineWidth=3;g.stroke();g.restore()}
+     g.save();g.translate(cx-60,cy);g.rotate(ang);for(let b=0;b<3;b++){g.rotate(2*Math.PI/3);rr(18,-10,130,20,10,NV)}g.restore()}
+   g.restore()});
+ }});
+// 3 Sound -> flow: propeller-pylon
+S.push({name:'Listening to a propeller wake',dir:'s2f',dur:42,
+ cap:[[0,'First direction: sound to flow. Example: a pusher propeller whose slipstream hits a pylon.'],[6,'The tip vortices of the propeller impinge on the leading edge of the pylon and then travel along its surface.'],[13,'A row of sixteen small electret microphones in the pylon surface records the pressure, from 10 Hz to 11.5 kHz.'],[21,'Each vortex passes microphone 1, then microphone 2. The time delay between the two signals gives the convective velocity.'],[30,'Advancing and retreating sides see different pressures. Main finding: the tip vortex is the dominant source of pressure fluctuations.'],[37,'The blade wakes only matter near the leading edge, and dominate only at low thrust and high angle of attack.']],
+ draw(t){header('s2f','Listening to the flow: propeller–pylon',t);
+  const y0=400,x0=420,x1=1800;
+  // propeller disc (side view) upstream
+  g.save();g.globalAlpha=fa(t,.5);rr(150,y0-230,26,460,13,NV);circ(163,y0,26,AM);txt('propeller',163,y0+290,{s:26,al:'center',c:MU});
+  arrow(230,250,420,250,MU,4,16);txt('flow',325,232,{s:24,al:'center',c:MU});g.restore();
+  // pylon
+  const ap=fa(t,1.5);g.save();g.globalAlpha=ap;g.beginPath();g.moveTo(x0,y0);g.bezierCurveTo(x0,y0-70,x0+200,y0-80,x0+500,y0-70);g.lineTo(x1,y0-20);g.lineTo(x1,y0+20);g.lineTo(x0+500,y0+70);g.bezierCurveTo(x0+200,y0+80,x0,y0+70,x0,y0);g.fillStyle='#dfe8ef';g.fill();g.strokeStyle=NV;g.lineWidth=3;g.stroke();txt('pylon',x0+300,y0+10,{s:26,al:'center',c:MU});g.restore();
+  // tip vortices: helix trace approximated by periodic vortices convecting along upper surface
+  const Uc=210,per=1.6;const tv=pr(t,6,8);
+  if(tv>0)for(let k=0;k<12;k++){const age=((t-6)%per)+k*per;if(age>t-6)continue;const x=200+age*Uc;if(x>x1+60)continue;const yy=x<x0?y0-200+ (x-200)/(x0-200)*110: y0-92;vortex(x,yy,26,t*6,CY,tv);const yb=x<x0?y0+130-(x-200)/(x0-200)*38:y0+92;vortex(x+Uc*per/2,yb,26,-t*6,CY,tv*.7)}
+  // microphones on the surface
+  const am=fa(t,13);const mx=[];for(let k=0;k<16;k++)mx.push(x0+120+k*78);
+  if(am>0){g.save();g.globalAlpha=am;mx.forEach((x,k)=>{circ(x,y0-68+ (k<3?10-k*3:0),8,(k===5||k===7)&&t>21?RD:NV)});g.restore();
+   txt('16 electret microphones · 10 Hz – 11.5 kHz · max 112 dB',1110,y0+160,{s:28,al:'center',c:NV,a:am})}
+  // signals
+  const as=fa(t,21);if(as>0){g.save();g.globalAlpha=as;const bx=300,bw=1000,by=680,bh=110;
+   const xm1=mx[5],xm2=mx[7],dtau=(xm2-xm1)/Uc;
+   rr(bx-20,by-90,bw+40,290,14,PN);
+   const sig=(xm,yb,c,lab)=>{const pts=[];for(let k=0;k<=400;k++){const tau=k/400*6;const tt=t-12+tau-(xm-200)/Uc;let s=0;const ph=((tt%per)+per)%per;for(const q of[ph,ph-per])s+=Math.exp(-(q*q)/0.004);s*=tt>0?1:0;pts.push([bx+k/400*bw,yb-s*55])}line(pts,c,3);txt(lab,bx-10,yb-62,{s:24,c,b:1})};
+   sig(xm1,by+30,NV,'p₁(t)  mic 1');sig(xm2,by+150,RD,'p₂(t)  mic 2');
+   const ad=fa(t,25);if(ad>0){g.save();g.globalAlpha=ad;let tp=(xm1-200)/Uc+12-t;while(tp<0.4)tp+=per;while(tp>0.4+per)tp-=per;const X1=bx+tp/6*bw,X2=bx+(tp+dtau)/6*bw;line([[X1,by-25],[X1,by+160]],MU,2,[6,6]);line([[X2,by+95],[X2,by+160]],MU,2,[6,6]);arrow(X1,by+178,X2,by+178,MU,3,12);txt('Δτ',(X1+X2)/2,by+172,{s:24,al:'center',c:MU,b:1,bl:'bottom'});rr(1400,by+20,400,90,12,'#fff',CY,3);txt('U꜀ = Δx / Δτ',1600,by+78,{s:36,b:1,al:'center',c:NV});g.restore()}
+   g.restore()}
+  const ac=fa(t,30);if(ac>0){g.save();g.globalAlpha=ac;rr(1330,120,520,190,14,'#fff',GR,3);wrapTxt('Tip vortex = dominant source of pressure fluctuations',1350,170,480,{s:28,b:1,c:GR});wrapTxt('Blade wakes: leading edge only, at low thrust / high α',1350,250,480,{s:24,c:MU});g.restore()}
+ }});
+// 4 Flow -> sound: the hard way
+S.push({name:'Flow to sound: the hard way',dir:'f2s',dur:28,
+ cap:[[0,'Now the other direction: from flow to sound. Take noise from a sharp edge, such as a trailing edge.'],[6,'Analytical solutions exist, for instance for a semi-infinite plate, but they need severe simplifications or a lot of data.'],[12,'The full solution needs all velocity components, in 3D, and in time, from low to very high frequency.'],[19,'Microphones are excellent in time but blind in space. PIV sees the 3D field but has limited time resolution. Neither alone gives everything.']],
+ draw(t){header('f2s','Flow → sound: what would we need to know?',t);
+  // plate edge with eddy
+  g.save();g.globalAlpha=fa(t,.5);rr(100,470,640,26,13,NV);const ex=300+((t*90)%440);vortex(ex,440,30,t*5,CY);if(ex>660){rings(740,483,t,RD,3,60,200,.8)}txt('semi-infinite plate, trailing edge',420,560,{s:26,al:'center',c:MU});
+  txt('SPL ~ [ u, v, w ](x, y, z, t)',420,330,{s:34,al:'center',c:NV,b:1,a:fa(t,6)});g.restore();
+  const req=[['All velocity components',12],['in 3D',13.5],['in time: low to very high frequency',15]];
+  req.forEach(([s,t0],i)=>{const a=fa(t,t0);if(a<=0)return;g.save();g.globalAlpha=a;rr(880,220+i*95,940,75,12,PN);txt('✓',915,270+i*95,{s:38,b:1,c:CY});txt(s,970,270+i*95,{s:32,c:NV,b:1});g.restore()});
+  const ab=fa(t,19);if(ab>0){g.save();g.globalAlpha=ab;const rows=[['Microphones',[1,0,0]],['PIV',[.35,1,1]]];const cols=['time resolution','3D space','all components'];
+   cols.forEach((c,j)=>txt(c,1220+j*230,600,{s:24,al:'center',c:MU}));
+   rows.forEach(([n,v],i)=>{txt(n,880,680+i*110,{s:32,b:1,c:NV});v.forEach((q,j)=>{rr(1125+j*230,640+i*110,190,50,10,LN);if(q>0)rr(1125+j*230,640+i*110,190*q*ab,50,10,q>.9?GR:AM);else txt('✗',1220+j*230,678+i*110,{s:34,b:1,al:'center',c:RD})})});
+   g.restore()}
+ }});
+// 5 Flow -> sound: Amiet shortcut
+S.push({name:'Flow to sound: the shortcut',dir:'f2s',dur:42,
+ cap:[[0,'There is a shortcut. With diffraction theory, Amiet in 1976 and later Roger and Moreau, the far-field sound of an edge needs only three statistics of the surface pressure.'],[9,'Step one: measure the velocity in 3D and in time, with time-resolved tomographic PIV.'],[15,'Step two: the Navier–Stokes equations give the pressure gradient from the measured velocity. Integrate it, and you have the pressure field.'],[23,'Step three: from the surface pressure near the edge, extract its spectrum, its spanwise correlation length and its convective velocity.'],[31,'Step four: feed these into Amiet’s model, and out comes the far-field sound.'],[36,'This was compared successfully with Goody’s model (Pröbsting, 2013). A vortex-in-cell method even estimates spectra from single snapshots (Schneiders, 2016).']],
+ draw(t){header('f2s','Flow → sound: the Amiet shortcut',t);
+  const B=[['Tomographic PIV','u(x, y, z, t)',9],['Navier–Stokes','∇p = −ρ Du/Dt + μ∇²u',15],['Surface pressure','p′(x, y, t) near the edge',19],['3 statistics','Φₚₚ(ω),  ℓᵧ(ω),  U꜀',2],['Amiet / Roger–Moreau','far-field S(R, θ, ω)',31]];
+  const bw=300,gap=48,y=440;
+  B.forEach(([h,s,t0],i)=>{const x=70+i*(bw+gap);const a=fa(t,t0);if(a<=0)return;g.save();g.globalAlpha=a;rr(x,y-110,bw,220,16,i===3?'#fff':PN,i===3?CY:null,4);txt(h,x+bw/2,y-50,{s:h.length>16?25:30,b:1,al:'center',c:NV});wrapTxt(s,x+20,y+20,bw-40,{s:27,c:i===3?CY:MU,al:'left'});
+   if(i<4&&t>B[i+1][2]-1){arrow(x+bw+4,y,x+bw+gap-4,y,CY,4,14)}
+   // flowing data dots
+   if(i<4&&t>B[i+1][2]-1){for(let k=0;k<3;k++){const ph=((t*.8)+k/3)%1;circ(x+bw+ph*gap,y-30,5,AM)}}
+   g.restore()});
+  // equation band for Amiet
+  const a3=fa(t,23);if(a3>0){g.save();g.globalAlpha=a3;rr(70,630,1780,170,16,PN);
+   txt('S(R, θ, ω)  ≈  ( ω b sin θ / (2π c₀ R) )²  ·  d  ·  ℓᵧ(ω)  ·  Φₚₚ(ω)  ·  | L(ω, U꜀) |²',960,705,{s:40,al:'center',c:NV,b:1});
+   txt('b = semi-chord,  d = semi-span,  ℓᵧ = spanwise correlation length,  L = radiation integral (depends on U꜀),  midspan, no convection',960,765,{s:26,al:'center',c:MU});g.restore()}
+  const a4=fa(t,31);if(a4>0){g.save();g.beginPath();g.rect(1770,0,150,H);g.clip();rings(1790,y,t,RD,3,60,140,a4);g.restore()}
+  const a5=fa(t,36);if(a5>0){g.save();g.globalAlpha=a5;txt('Pröbsting 2013: wall pressure from TR-tomo PIV ≈ Goody model   ·   Schneiders 2016: vortex-in-cell, single snapshots',960,870,{s:26,al:'center',c:MU});g.restore()}
+ }});
+// 6 Seeing the source: Powell / Lamb vector
+S.push({name:'Seeing the sources in a jet',dir:'s2f',dur:30,
+ cap:[[0,'PIV can also show where the sound is made. Powell’s analogy links the sound source to vorticity, through the Lamb vector, ω × u.'],[8,'In a jet, Violato (2013) mapped the second time derivative of the Lamb vector from 3D time-resolved PIV.'],[15,'High aeroacoustic activity appears where the vortex rings pair and break down.'],[22,'A POD decomposition of the volume shows travelling waves in the vorticity, and Powell’s analogy tracks them in the Lamb vector.']],
+ draw(t){header('s2f','Seeing the source: Powell’s analogy in a jet',t);
+  g.save();g.globalAlpha=fa(t,.5);rr(70,190,700,110,14,PN);txt('source  ∝  ∇·(ω × u),   map  ∂²(ω × u)/∂t²',420,260,{s:34,al:'center',c:NV,b:1});g.restore();
+  const y=590,nx=160;
+  // nozzle
+  g.save();g.globalAlpha=fa(t,2);g.beginPath();g.moveTo(nx-110,y-150);g.lineTo(nx,y-75);g.lineTo(nx,y-60);g.lineTo(nx-110,y-130);g.closePath();g.fillStyle=NV;g.fill();g.beginPath();g.moveTo(nx-110,y+150);g.lineTo(nx,y+75);g.lineTo(nx,y+60);g.lineTo(nx-110,y+130);g.closePath();g.fill();txt('nozzle',nx-60,y+210,{s:24,al:'center',c:MU});
+  // shear layers
+  line([[nx,y-68],[1850,y-240]],LN,2,[10,10]);line([[nx,y+68],[1850,y+240]],LN,2,[10,10]);
+  // vortex rings: pairs convect; after x~900 they pair and break down
+  const k0=Math.floor(t/0.9);for(let k=k0;k>k0-14&&k>=0;k--){const age=t-k*0.9;if(age<0)continue;let x=nx+20+age*150;if(x>1850)continue;const spread=(x-nx)/1690*170;let dy=68+spread;let a=1,r=20+spread*.12;
+    if(x>950){a=cl(1-(x-950)/700);r*=1+(x-950)/400}
+    const wob=x>950?Math.sin(age*7+k)*((x-950)/30):0;
+    vortex(x,y-dy+wob,r,age*5,CY,a);vortex(x,y+dy-wob,r,-age*5,CY,a);
+    if(x>950){for(let q=0;q<4;q++){circ(x+Math.sin(k*3+q*2+age)*40,y+Math.cos(k+q*1.7+age*1.3)*(dy*.8),5,'rgba(0,166,214,'+(.6*(1-a))+')')}}}
+  g.restore();
+  const ah=fa(t,15);if(ah>0){const gr=g.createRadialGradient(1080,y,0,1080,y,280);gr.addColorStop(0,`rgba(224,60,49,${.55*ah})`);gr.addColorStop(.6,`rgba(240,165,0,${.25*ah})`);gr.addColorStop(1,'rgba(240,165,0,0)');g.fillStyle=gr;g.fillRect(700,y-320,800,640);txt('vortex pairing and breakdown = strongest source',1080,y-285,{s:30,b:1,al:'center',c:RD,a:ah})}
+  const ap=fa(t,22);if(ap>0){g.save();g.globalAlpha=ap;rr(1250,190,600,110,14,'#fff',CY,3);txt('POD → travelling waves in vorticity',1550,258,{s:32,al:'center',c:NV,b:1});g.restore()}
+ }});
+// 7 Serrated trailing edges
+S.push({name:'Case: serrated trailing edges',dir:'both',dur:42,
+ cap:[[0,'Both directions together: serrated trailing edges, used to reduce turbulent boundary layer trailing-edge noise.'],[6,'Predictions struggle: measurements disagree, and the cross-over frequency of serrations is hard to predict.'],[12,'The test: a NACA 0018 at 20 metres per second in the V-Tunnel, with serrations 40 mm long and 20 mm wide, measured with PIV and a beamforming array.'],[21,'The surface pressure must be evaluated at several points across one serration, and the spectra change from root to tip.'],[29,'So Taylor’s frozen-turbulence hypothesis does not hold for the convection over the serration (Ragni, 2017).'],[35,'This explains the far-field result: porous or slitted teeth, which fill the gaps, do not perform as predicted (Arce León, 2017).']],
+ draw(t){header('both','Case: serrated trailing edges',t);
+  // planform with serrations (top view), flow left->right
+  const x0=120,y0=230,ch=600,sp=560;const tw=80,tl=160;
+  g.save();g.globalAlpha=fa(t,.5);g.beginPath();g.moveTo(x0,y0);g.lineTo(x0+ch,y0);for(let k=0;k<7;k++){const yy=y0+k*tw;g.lineTo(x0+ch+tl,yy+tw/2);g.lineTo(x0+ch,yy+tw)}g.lineTo(x0,y0+sp);g.closePath();
+  const fill=t>35?'#c7d3de':'#dfe8ef';g.fillStyle=fill;g.fill();g.strokeStyle=NV;g.lineWidth=3;g.stroke();
+  if(t>35){g.save();g.globalAlpha=fa(t,35);for(let k=0;k<7;k++){const yy=y0+k*tw;g.beginPath();g.moveTo(x0+ch,yy+tw);g.lineTo(x0+ch+tl,yy+tw/2);g.lineTo(x0+ch+tl,yy+tw*1.5);g.closePath();g.fillStyle='rgba(240,165,0,.35)';if(k<6)g.fill()}g.restore()}
+  arrow(x0+30,y0+50,x0+230,y0+50,MU,4,16);txt('flow',x0+130,y0+35,{s:24,c:MU,al:'center'});
+  // streaks bending into gaps
+  for(let k=0;k<16;k++){const yy=y0+20+k*34;const ph=(t*1.2+k*.37)%1;const xs=x0+ch-140+ph*360;const gapPull=Math.sin((yy-y0)/tw*Math.PI*2)*18*cl((xs-(x0+ch))/tl);line([[xs-60,yy],[xs,yy+gapPull]],'rgba(0,166,214,.7)',3)}
+  g.restore();
+  // spec card
+  const a1=fa(t,12);if(a1>0){g.save();g.globalAlpha=a1;rr(1000,190,850,200,14,PN);
+   const L=['NACA 0018 · V-Tunnel 400 × 400 mm² · U∞ = 20 m/s','α = 0°, 6°, 12° · transition at 20 % c · Re꜀ ≈ 263 000','2h = 40 mm, λ = 20 mm · solid, slitted and porous teeth','PIV + beamforming'];
+   L.forEach((s,i)=>txt(s,1030,240+i*45,{s:27,c:i===3?CY:NV,b:i===3}));g.restore();
+   // dimension marks
+   g.save();g.globalAlpha=a1;line([[x0+ch,y0+sp+30],[x0+ch+tl,y0+sp+30]],RD,3);txt('2h',x0+ch+tl/2,y0+sp+65,{s:24,al:'center',c:RD,b:1});line([[x0+ch+tl+30,y0+tw*3],[x0+ch+tl+30,y0+tw*4]],RD,3);txt('λ',x0+ch+tl+55,y0+tw*3.6,{s:26,c:RD,b:1});g.restore()}
+  // probe points + spectra
+  const a2=fa(t,21);if(a2>0){const yy=y0+tw*3.5;const P=[[x0+ch+10,'root',NV],[x0+ch+tl/2,'mid',CY],[x0+ch+tl-14,'tip',RD]];
+   g.save();g.globalAlpha=a2;P.forEach(([x,l,c],i)=>{const yp=yy+(i===0?0:(i===1?0:0));circ(x,yp-(i*0)+0,10,c)});
+   const bx=1000,by=440,bw=850,bh=330;rr(bx,by,bw,bh,14,'#fff',LN,3);txt('surface-pressure spectrum',bx+20,by+40,{s:24,c:MU});txt('frequency →',bx+bw-20,by+bh-14,{s:22,c:MU,al:'right'});
+   P.forEach(([x,l,c],i)=>{const pts=[];for(let k=0;k<=100;k++){const f=k/100;const fc=.2+.18*i;const lvl=1/(1+Math.pow(f/fc,3.2))*(1-.18*i);pts.push([bx+40+f*(bw-80),by+bh-40-lvl*220])}line(pts,c,4);txt(l,bx+bw-110,by+80+i*36,{s:24,c,b:1})});g.restore()}
+  const a3=fa(t,29);if(a3>0){g.save();g.globalAlpha=a3;rr(1000,800,850,90,14,'#fff',RD,3);txt('Taylor’s hypothesis fails across the serration',1425,858,{s:30,b:1,al:'center',c:RD});g.restore()}
+  const a4=fa(t,35);if(a4>0){txt('filled gaps (porous / slitted): not as predicted',x0+ch/2+80,y0+sp+110,{s:28,b:1,al:'center',c:AM,a:a4})}
+ }});
+// 8 Take-home
+S.push({name:'Take-home',dir:'both',dur:26,
+ cap:[[0,'Three take-home messages.'],[3,'One: aeroacoustic analogies combined with PIV bridge integral sound quantities and local flow structures.'],[10,'Two: a sound pressure level from PIV alone is still hard. Near the source the acoustic part is tiny compared with the flow’s own pressure fluctuations, and PIV has a small dynamic range.'],[19,'Three: PIV is reliable to find the sources of noise and their most important components. Microphones then tell you how loud they are.']],
+ draw(t){header('both','Take-home',t);
+  const M=[['Analogies + PIV link sound to flow','Lighthill, Curle, FW-H, Powell, Amiet connect integral sound to local flow quantities.',3],['SPL from PIV is still hard','Small dynamic range: the acoustic pressure is buried under the hydrodynamic pressure.',10],['PIV finds the sources','Use PIV to locate and rank sources, microphones to measure the level.',19]];
+  M.forEach(([h,s,t0],i)=>{const a=fa(t,t0);if(a<=0)return;g.save();g.globalAlpha=a;const y=230+i*190;rr(70,y,1080,160,16,PN);circ(140,y+80,38,CY);txt(String(i+1),140,y+94,{s:40,b:1,al:'center',c:'#fff'});txt(h,210,y+62,{s:36,b:1,c:NV});wrapTxt(s,210,y+108,900,{s:27,c:MU});g.restore()});
+  const a=fa(t,10);if(a>0){g.save();g.globalAlpha=a;const x=1250,yb=860;txt('pressure fluctuation level (sketch)',1520,250,{s:24,al:'center',c:MU});
+   const bars=[['hydrodynamic p′',1,NV],['acoustic p′',.06,RD],['PIV noise floor',.12,AM]];
+   bars.forEach(([l,v,c],i)=>{const h=560*v*a;rr(x+i*200,yb-h,140,h,8,c);txt(l,x+70+i*200,yb+40,{s:22,al:'center',c})});
+   line([[x-20,yb],[x+600,yb]],MU,2);g.restore()}
+ }});
+
+/* ---------- player ---------- */
+const T0=[];let tot=0;for(const s of S){T0.push(tot);tot+=s.dur}
+let gt=0,playing=false,last=0;
+const cap=document.getElementById('cap'),progi=document.getElementById('progi'),timeEl=document.getElementById('time'),playB=document.getElementById('play');
+const dots=document.getElementById('dots');S.forEach((s,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' '+s.name;b.onclick=()=>{gt=T0[i]+.01;render()};dots.appendChild(b)});
+const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+function sceneAt(x){let i=0;while(i<S.length-1&&x>=T0[i+1])i++;return i}
+function render(){const i=sceneAt(gt),t=gt-T0[i],s=S[i];g.clearRect(0,0,W,H);g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  // scene fade at boundaries
+  g.save();g.globalAlpha=cl(Math.min(t/.4,(s.dur-t)/.4+.0001));s.draw(t);g.restore();
+  // footer progress dots
+  S.forEach((_,k)=>circ(70+k*30,1050,7,k===i?CY:LN));
+  let c='';for(const[ct,tx]of s.cap)if(t>=ct)c=tx;if(cap.textContent!==c)cap.textContent=c;
+  progi.style.width=(gt/tot*100)+'%';timeEl.textContent=fmt(gt)+' / '+fmt(tot);
+  [...dots.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i))}
+function loop(ts){if(!playing)return;const dt=Math.min(.1,(ts-last)/1000);last=ts;gt+=dt;if(gt>=tot){gt=tot-.001;setPlay(false)}render();requestAnimationFrame(loop)}
+function setPlay(p){playing=p;playB.textContent=p?'❚❚ Pause':'▶ Play';playB.setAttribute('aria-label',p?'Pause':'Play');if(p){if(gt>=tot-.01)gt=0;last=performance.now();requestAnimationFrame(loop)}}
+playB.onclick=()=>setPlay(!playing);
+const stage=document.getElementById('stage');
+document.getElementById('cc').onclick=e=>{const on=stage.classList.toggle('nocap');e.currentTarget.setAttribute('aria-pressed',!on)};
+document.getElementById('fs').onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else stage.requestFullscreen().catch(()=>{})}catch(e){}};
+stage.tabIndex=0;
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(!document.fullscreenElement&&!stage.contains(document.activeElement))return;if(e.key===' '){e.preventDefault();setPlay(!playing)}else if(e.key==='ArrowRight'){e.preventDefault();document.getElementById('next').click()}else if(e.key==='ArrowLeft'){e.preventDefault();document.getElementById('prev').click()}});
+document.getElementById('prev').onclick=()=>{const i=sceneAt(gt);gt=T0[Math.max(0,gt-T0[i]<1.5?i-1:i)]+.01;render()};
+document.getElementById('next').onclick=()=>{const i=sceneAt(gt);gt=T0[Math.min(S.length-1,i+1)]+.01;render()};
+// video mode for recording: ?video=1 hides controls and plays once; window.__done flags the end
+const Q=new URLSearchParams(location.search);
+if(Q.has('video')){document.body.classList.add('video');window.__done=false;const orig=setPlay;setTimeout(()=>{setPlay(true)},600);const chk=setInterval(()=>{if(!playing&&gt>=tot-.01){window.__done=true;clearInterval(chk)}},200)}
+window.__seek=x=>{gt=x;render()};window.__pause=()=>setPlay(false);window.__total=tot;
+render();
+
+/* ---------- two-microphone lab ---------- */
+const lc=document.getElementById('lab'),L=lc.getContext('2d');const LW=1400,LH=900;
+const FS=[12800,25600,51200,102400];
+const el=id=>document.getElementById(id);
+let seed=11;
+function lrng(s){return()=>{s=(s*16807)%2147483647;return(s-1)/2147483646}}
+function gauss(r){let u=0,v=0;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function simulate(){
+  const Uc=+el('sU').value,dx=+el('sX').value/1000,fs=FS[+el('sF').value],nz=+el('sN').value/100,interp=el('sI').checked;
+  const N=4096,T=N/fs,r=lrng(seed);const tau=dx/Uc;const Lc=0.03,eddy=0.008;const gam=Math.exp(-dx/Lc);const sig=eddy/Uc/2;
+  const nE=Math.round(T/(sig*3));const E1=[],E2=[];for(let k=0;k<nE;k++){E1.push([r()*(T+tau)-tau,gauss(r)]);E2.push([r()*T,gauss(r)])}
+  const p1=new Float64Array(N),p2=new Float64Array(N);const a=Math.sqrt(gam),b=Math.sqrt(1-gam);
+  for(let n=0;n<N;n++){const tt=n/fs;let s1=0,s2a=0,s2b=0;for(const[t0,A]of E1){const d1=(tt-t0)/sig;if(Math.abs(d1)<5)s1+=A*Math.exp(-d1*d1/2);const d2=(tt-tau-t0)/sig;if(Math.abs(d2)<5)s2a+=A*Math.exp(-d2*d2/2)}for(const[t0,A]of E2){const d=(tt-t0)/sig;if(Math.abs(d)<5)s2b+=A*Math.exp(-d*d/2)}p1[n]=s1+nz*gauss(r);p2[n]=a*s2a+b*s2b+nz*gauss(r)}
+  // cross-correlation for lags 0..maxLag
+  const maxLag=Math.min(N/4,Math.ceil(fs*0.006));const m1=p1.reduce((x,y)=>x+y)/N,m2=p2.reduce((x,y)=>x+y)/N;let s11=0,s22=0;for(let n=0;n<N;n++){s11+=(p1[n]-m1)**2;s22+=(p2[n]-m2)**2}
+  const R=new Float64Array(maxLag+1);for(let k=0;k<=maxLag;k++){let s=0;for(let n=0;n+k<N;n++)s+=(p1[n]-m1)*(p2[n+k]-m2);R[k]=s/Math.sqrt(s11*s22)}
+  let kp=1;for(let k=1;k<maxLag;k++)if(R[k]>R[kp])kp=k;let kf=kp;
+  if(interp&&kp>0&&kp<maxLag){const y0=R[kp-1],y1=R[kp],y2=R[kp+1];const den=y0-2*y1+y2;if(den!==0)kf=kp+.5*(y0-y2)/den}
+  const tauE=kf/fs;return{Uc,dx,fs,tau,tauE,R,p1,p2,maxLag,UcE:dx/tauE,peak:R[kp],N,nz}}
+function drawLab(){const d=simulate();
+  el('oU').textContent=d.Uc+' m/s';el('oX').textContent=(d.dx*1000).toFixed(0)+' mm';el('oF').textContent=(d.fs/1000).toFixed(1)+' kHz';el('oN').textContent=el('sN').value+' %';
+  el('kTau').textContent=(d.tau*1e6).toFixed(0)+' µs';el('kTauE').textContent=(d.tauE*1e6).toFixed(0)+' µs';el('kU').textContent=isFinite(d.UcE)?d.UcE.toFixed(1)+' m/s':'∞';const err=(d.UcE-d.Uc)/d.Uc*100;el('kErr').textContent=isFinite(err)?(err>0?'+':'')+err.toFixed(0)+' %':'–';el('kErr').style.color=Math.abs(err)<10?GR:RD;
+  L.clearRect(0,0,LW,LH);L.fillStyle='#fff';L.fillRect(0,0,LW,LH);
+  const f=(s,x,y,o={})=>{L.fillStyle=o.c||INK;L.font=`${o.b?'bold ':''}${o.s||28}px Arial`;L.textAlign=o.al||'left';L.fillText(s,x,y)};
+  // signals: show first 3 ms
+  const nShow=Math.min(d.N,Math.round(d.fs*0.003));const x0=90,w=1260;
+  f('Microphone signals (first 3 ms)',x0,50,{b:1,c:NV});
+  const tr=(p,yc,c)=>{let mx=0;for(let n=0;n<nShow;n++)mx=Math.max(mx,Math.abs(p[n]));L.beginPath();for(let n=0;n<nShow;n++){const x=x0+n/nShow*w,y=yc-p[n]/(mx||1)*70;n?L.lineTo(x,y):L.moveTo(x,y)}L.strokeStyle=c;L.lineWidth=2.5;L.stroke()};
+  tr(d.p1,150,NV);tr(d.p2,320,RD);f('p₁  mic 1',x0,90,{c:NV,b:1,s:24});f('p₂  mic 2 (Δx downstream)',x0,260,{c:RD,b:1,s:24});
+  // correlation
+  const yb=820,hh=330;f('Cross-correlation R₁₂(τ)',x0,440,{b:1,c:NV});
+  L.strokeStyle=LN;L.lineWidth=2;L.beginPath();L.moveTo(x0,yb);L.lineTo(x0+w,yb);L.stroke();
+  const tmax=d.maxLag/d.fs;const X=tt=>x0+tt/tmax*w;
+  L.beginPath();for(let k=0;k<=d.maxLag;k++){const x=X(k/d.fs),y=yb-Math.max(-.2,d.R[k])*hh;k?L.lineTo(x,y):L.moveTo(x,y)}L.strokeStyle=CY;L.lineWidth=3;L.stroke();
+  for(let k=0;k<=d.maxLag;k++){if(d.maxLag<=120){L.beginPath();L.arc(X(k/d.fs),yb-Math.max(-.2,d.R[k])*hh,4,0,7);L.fillStyle=CY;L.fill()}}
+  L.setLineDash([8,8]);L.strokeStyle=GR;L.lineWidth=3;L.beginPath();L.moveTo(X(d.tau),yb);L.lineTo(X(d.tau),yb-hh-20);L.stroke();L.setLineDash([]);f('true τ',X(d.tau)+8,yb-hh-25,{c:GR,s:22,b:1});
+  L.strokeStyle=RD;L.lineWidth=3;L.beginPath();L.moveTo(X(d.tauE),yb);L.lineTo(X(d.tauE),yb-hh);L.stroke();f('measured τ',X(d.tauE)+8,yb-hh+30,{c:RD,s:22,b:1});
+  for(let k=0;k<=6;k++){const tt=k/6*tmax;f((tt*1e3).toFixed(1),X(tt),yb+32,{s:20,c:MU,al:'center'})}f('lag τ (ms)',x0+w,yb+65,{s:22,c:MU,al:'right'});
+  f('peak R = '+d.peak.toFixed(2),x0+w,440,{s:24,c:MU,al:'right'});
+  let h='Model: eddies of about 8 mm convect at U꜀ and lose coherence over about 30 mm.';
+  const samp=d.tau*d.fs;if(samp<4&&!el('sI').checked)h='The delay is only '+samp.toFixed(1)+' samples, so the peak can only sit on a whole sample: a big velocity error. Raise fₛ, move the mics apart, or interpolate the peak.';
+  else if(d.peak<.35)h='Mics far apart: the eddies change before they reach mic 2 (coherence '+Math.exp(-d.dx/.03).toFixed(2)+'). The peak is low and easily lost in noise.';
+  el('hint').textContent=h}
+['sU','sX','sF','sN','sI'].forEach(id=>el(id).addEventListener('input',drawLab));
+el('regen').onclick=()=>{seed=(seed*48271)%2147483647;drawLab()};
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=b.dataset.p;const set=(u,x,f,n,i)=>{el('sU').value=u;el('sX').value=x;el('sF').value=f;el('sN').value=n;el('sI').checked=i};if(p==='close')set(50,3,1,20,false);if(p==='far')set(25,75,1,40,false);if(p==='fix')set(50,3,3,20,true);drawLab()});
+drawLab();
+
+/* ---------- quick check ---------- */
+const QZ=[
+ ['You want to know where on a model wing the loudest source sits, in a wind-tunnel test.',['One far-field microphone','Beamforming array','Single PIV snapshot'],1,'A beamforming array hears and localises: it gives a source map. One microphone gives level and spectrum only.'],
+ ['You want the convective velocity of eddies over a pylon surface, resolved up to 10 kHz.',['Two flush surface microphones','Planar PIV at 15 Hz','Beamforming array'],0,'Two surface microphones resolve time very well; the cross-correlation peak gives U꜀ = Δx/τ. Low-rate PIV cannot follow 10 kHz.'],
+ ['You want to see which flow structures in a jet produce the noise.',['Far-field microphone arc','Time-resolved tomographic PIV + Powell’s analogy','Surface microphones on the nozzle'],1,'The second time derivative of the Lamb vector ω×u, from 3D time-resolved PIV, highlights vortex pairing and breakdown.'],
+ ['Why is a far-field sound pressure level from PIV alone still difficult?',['PIV cannot measure vorticity','The acoustic pressure is tiny compared with the flow pressure, and PIV has a small dynamic range','Amiet’s model needs microphones as input'],1,'Near the source the acoustic part is buried under the hydrodynamic pressure. PIV is reliable for finding sources; use microphones for levels.']];
+const qd=document.getElementById('quiz');
+QZ.forEach(([q,o,a,fb],i)=>{const d=document.createElement('div');d.className='q';d.innerHTML=`<p>${i+1}. ${q}</p><div class="opts"></div><div class="fb" aria-live="polite"></div>`;const os=d.querySelector('.opts'),f=d.querySelector('.fb');o.forEach((t,j)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{[...os.children].forEach(x=>x.setAttribute('aria-pressed',false));b.setAttribute('aria-pressed',true);f.className='fb '+(j===a?'ok':'no');f.textContent=(j===a?'Correct. ':'Not quite. ')+fb};os.appendChild(b)});qd.appendChild(d)});
+</script>
+</body>
+</html>
