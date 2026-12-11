@@ -47,14 +47,15 @@ input[type=range]{width:100%;accent-color:var(--cy);height:26px}
 .q .fb{margin-top:8px;font-size:14.5px;min-height:1.2em}
 .ok{color:var(--gr)}.no{color:var(--rd)}
 details{margin-top:14px}summary{cursor:pointer;color:var(--nv);font-weight:700}
+body.embed .intro{display:none}
 body.video .wrap{max-width:none;padding:0}body.video .stage{border:0;border-radius:0;width:100vw;height:100vh;aspect-ratio:auto}
 body.video .bar,body.video .after,body.video h2,body.video .lead{display:none}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h2>Seeing or hearing sound?</h2>
-<p class="lead">A four-minute animated version of the 4.0 lecture. Press play, or step through the scenes. Below it, try the two-microphone lab and the quick check.</p>
+<h2 class="intro">Seeing or hearing sound?</h2>
+<p class="lead intro">A four-minute animated version of the 4.0 lecture. Press play, or step through the scenes. Below it, try the two-microphone lab and the quick check.</p>
 
 <div class="stage" id="stage"><canvas id="cv" width="1920" height="1080" aria-label="Animated lecture"></canvas><div class="cap" id="cap" aria-live="polite"></div></div>
 <div class="bar">
@@ -108,6 +109,7 @@ body.video .bar,body.video .after,body.video h2,body.video .lead{display:none}
 
 <script>
 "use strict";
+try{if(window.self!==window.top)document.body.classList.add('embed')}catch(e){document.body.classList.add('embed')}
 const CY='#00a6d6',NV='#0c2340',INK='#1f2a37',MU='#56657a',LN='#d3e2ec',PN='#f2f8fb',RD='#e03c31',AM='#f0a500',GR='#2e9d5b';
 const cv=document.getElementById('cv'),g=cv.getContext('2d');const W=1920,H=1080;
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -300,7 +302,9 @@ const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
 function sceneAt(x){let i=0;while(i<S.length-1&&x>=T0[i+1])i++;return i}
 function render(){const i=sceneAt(gt),t=gt-T0[i],s=S[i];g.clearRect(0,0,W,H);g.fillStyle='#fff';g.fillRect(0,0,W,H);
   // scene fade at boundaries
-  g.save();g.globalAlpha=cl(Math.min(t/.4,(s.dur-t)/.4+.0001));s.draw(t);g.restore();
+  // paused at the start of a scene (first load, scene buttons): show the finished scene as a still
+  const still=!playing&&t<.5;
+  g.save();g.globalAlpha=still?1:cl(Math.min(t/.4,(s.dur-t)/.4+.0001));s.draw(still?s.dur-.6:t);g.restore();
   // footer progress dots
   S.forEach((_,k)=>circ(70+k*30,1050,7,k===i?CY:LN));
   let c='';for(const[ct,tx]of s.cap)if(t>=ct)c=tx;if(cap.textContent!==c)cap.textContent=c;
