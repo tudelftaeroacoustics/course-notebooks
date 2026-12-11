@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertiport capacity explorer</title>
+<meta name="claude:search" content="Interactive vertiport capacity explorer: pads, stands, approach spacing, turnaround and charging set the movements per hour, the bottleneck and the waiting time.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* UAM1p 2027 · 2B.3 Vertiport and network design · draft explorer (first-order physics; every assumption is in the folds). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>How many flights can a vertiport handle?</h1>
+<p class="lead">A vertiport is a chain: aircraft approach, land on a pad, taxi to a stand, unload, charge, board and take off again. The slowest link sets the number of movements per hour. Change the layout and the operation, find the bottleneck, and see how quickly waiting times grow as demand approaches capacity.</p>
+<p class="note"><b>Model used:</b> Steady-state capacity bookkeeping (movements per hour for the approach path, pads and stands) and a textbook M/D/1 queue for the waiting time. Illustrative times, one aircraft type, no airspace or weather model, no traffic simulation. It runs in a few lines of JavaScript in your browser, for intuition and trends only; all assumptions are in the folds below.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Capacity of each link</h3>
+    <svg class="fig" id="cap" role="img" aria-label="Movements per hour for approach path, pads and stands, with demand"></svg>
+    <p class="small">One movement is one landing or one take-off. The dashed line is your demand.</p>
+  </div>
+  <div class="card">
+    <h3>Waiting time versus demand</h3>
+    <svg class="fig" id="wq" role="img" aria-label="Average waiting time versus demand"></svg>
+    <p class="small">Average wait for the bottleneck, as a single queue with random arrivals and fixed service time (M/D/1).</p>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Vertiport</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>The capacity model, in four steps</summary>
+<ol>
+<li><b>Approach path.</b> If all arrivals share one approach and departure path with a minimum spacing \(t_{sep}\), the path handles \(2\times 3600/t_{sep}\) movements per hour (one arrival and one departure per slot).</li>
+<li><b>Pads (FATOs).</b> Each landing or take-off occupies a pad for \(t_{pad}\): \(n_{pad}\times 3600/t_{pad}\) movements per hour.</li>
+<li><b>Stands.</b> Each visit holds a stand for the turnaround \(t_{turn}\) (passengers, plus charging if it cannot happen at the same time) and produces two movements: \(2\,n_{stand}\times 60/t_{turn}\) movements per hour. Charging time is \(E/P_{charger}\).</li>
+<li><b>Queue.</b> The bottleneck capacity \(\mu\) serves a demand \(\lambda\); with utilisation \(\rho=\lambda/\mu\), the mean wait is \(W_q = \dfrac{\rho}{2\mu(1-\rho)}\). It goes to infinity as \(\rho\to 1\).</li>
+</ol>
+</details>
+<details>
+<summary>Assumptions (first-order, for trends only)</summary>
+<p class="small">Steady state, one aircraft type, no weather or airspace constraints beyond the single approach path, no stand-to-pad conflicts, arrivals and departures balanced. Times are illustrative values, not from a standard. The 2B.3 lecture covers vertiport layouts and network design in more detail (for example how many stands per pad and where to place vertiports in a city).</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+/* sliders: spec [{id,label,min,max,step,val,show:v=>string}] -> builds into container, returns state */
+function sliders(box,spec,S,onchange){
+  for(const c of spec){if(c.h){const h=document.createElement('h3');h.textContent=c.h;h.style.marginTop='14px';box.appendChild(h);continue}
+    S[c.id]=c.val;const l=document.createElement('label');l.htmlFor=c.id;l.innerHTML=`${c.label} <output id="o_${c.id}"></output>`;box.appendChild(l);
+    if(c.opts){const s=document.createElement('select');s.id=c.id;s.innerHTML=c.opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');s.value=c.val;box.appendChild(s);s.addEventListener('change',e=>{S[c.id]=e.target.value;clearPre();onchange()});continue}
+    const i=document.createElement('input');Object.assign(i,{type:'range',id:c.id,min:c.min,max:c.max,step:c.step,value:c.val});box.appendChild(i);
+    i.addEventListener('input',e=>{S[c.id]=+e.target.value;clearPre();onchange()})}
+  return ()=>{for(const c of spec)if(c.id){const el=$(c.id);el.value=S[c.id];$('o_'+c.id).textContent=c.show?c.show(S[c.id]):(c.opts?'':S[c.id])}};
+}
+function clearPre(){document.querySelectorAll('.pre button').forEach(x=>x.setAttribute('aria-pressed','false'))}
+function presets(box,list,S,onchange){list.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;if(p.why)b.title=p.why;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{Object.assign(S,p.v);clearPre();b.setAttribute('aria-pressed','true');onchange();if(p.why)$('why').textContent=p.why};box.appendChild(b)})}
+
+
+const S={};
+const refresh=sliders($('ctl'),[
+ {h:'Layout'},
+ {id:'nP',label:'Pads (FATOs)',min:1,max:6,step:1,val:1,show:v=>v},
+ {id:'nS',label:'Stands (gates)',min:1,max:20,step:1,val:4,show:v=>v},
+ {h:'Operation'},
+ {id:'tP',label:'Pad occupancy per movement',min:30,max:300,step:10,val:120,show:v=>v+' s'},
+ {id:'tS',label:'Spacing on the approach path',min:30,max:300,step:10,val:90,show:v=>v+' s'},
+ {id:'tB',label:'Unload + board',min:2,max:20,step:1,val:6,show:v=>v+' min'},
+ {id:'E',label:'Energy to recharge per visit',min:5,max:120,step:5,val:40,show:v=>v+' kWh'},
+ {id:'Pc',label:'Charger power',min:50,max:1000,step:50,val:300,show:v=>v+' kW'},
+ {id:'par',label:'Charging',val:'par',opts:[['par','while passengers board'],['seq','after passengers leave (no one on board)'],['swap','battery swap, 5 min']]},
+ {h:'Demand'},
+ {id:'D',label:'Demand',min:2,max:120,step:1,val:20,show:v=>v+' movements/h'},
+ {id:'px',label:'Passengers per flight',min:1,max:6,step:1,val:3,show:v=>v}
+],S,update);
+function caps(){const tc=S.par==='swap'?5:S.E/S.Pc*60;const turn=S.par==='seq'||S.par==='swap'?S.tB+tc:Math.max(S.tB,tc);
+ const c=[{n:'Approach path',v:2*3600/S.tS,col:'#6d7f96'},{n:'Pads',v:S.nP*3600/S.tP,col:'#f0a500'},{n:'Stands',v:2*S.nS*60/turn,col:'#00a6d6'}];return {c,turn,tc}}
+const Wq=(l,mu)=>{const r=l/mu;return r<1?r/(2*mu*(1-r))*60:Infinity};
+function update(){refresh();const o=caps();const mu=Math.min(...o.c.map(x=>x.v));const bn=o.c.find(x=>x.v===mu);
+ const svg=$('cap');const ymax=Math.max(S.D,...o.c.map(x=>x.v))*1.2;const C=lineChart(svg,{x:[0,3],y:[0,ymax],xl:'',yl:'movements per hour',series:[]});
+ svg.querySelectorAll('text').forEach(t=>{if(/^[0-3](\.\d)?$/.test(t.textContent)&&+t.getAttribute('y')>C.H-C.m.b)t.remove()});
+ o.c.forEach((x,i)=>{const x0=C.X(i+0.18),x1=C.X(i+0.82);svgEl('rect',{x:x0,y:C.Y(x.v),width:x1-x0,height:C.Y(0)-C.Y(x.v),fill:x.col,opacity:x===bn?1:0.45,rx:3},svg);
+  txt(svg,(x0+x1)/2,C.H-C.m.b+16,x.n,{'text-anchor':'middle','font-size':12.5});txt(svg,(x0+x1)/2,C.Y(x.v)-6,fmt(x.v)+(x===bn?' (bottleneck)':''),{'text-anchor':'middle','font-size':12,'font-weight':x===bn?700:400})});
+ svgEl('line',{x1:C.X(0),x2:C.X(3),y1:C.Y(S.D),y2:C.Y(S.D),stroke:'#e03c31','stroke-dasharray':'6 4','stroke-width':2},svg);txt(svg,C.X(3)-4,C.Y(S.D)-6,'demand '+S.D+'/h',{'text-anchor':'end',fill:'#e03c31','font-size':12});
+ const pts=[];for(let i=1;i<200;i++){const l=mu*i/200;const w=Wq(l,mu);if(w<60)pts.push([l,w])}
+ const w=Wq(S.D,mu);lineChart($('wq'),{x:[0,Math.max(mu,S.D)*1.05],y:[0,60],xl:'demand [movements/h]',yl:'mean wait [min]',series:[{pts,col:'#00a6d6',w:3}],vl:[{x:mu,col:'#e03c31',label:'capacity'}],marks:isFinite(w)&&w<60?[{x:S.D,y:w,col:'#0c2340'}]:[]});
+ const rho=S.D/mu;const k=[['Capacity',fmt(mu)+' movements/h'],['Bottleneck',bn.n],['Utilisation',fmt(rho*100)+' %'],['Mean wait',isFinite(w)?fmt(w,1)+' min':'grows without limit'],['Turnaround at the stand',fmt(o.turn,1)+' min'],['Passengers per hour (both ways)',fmt(Math.min(S.D,mu)*S.px)]];
+ $('kpi').innerHTML=k.map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ let m;if(rho>=1)m=`Demand reaches or exceeds capacity: the queue grows for as long as the demand lasts. The ${bn.n.toLowerCase()} ${bn.n==='Approach path'?'limits':'limit'} the vertiport to ${fmt(mu)} movements per hour.`;
+ else if(rho>=0.75)m=`Busy: ${fmt(rho*100)} % utilisation. Small delays now cascade, because the wait grows sharply close to capacity. Planners usually aim for well below 80 %.`;
+ else m=`Comfortable: ${fmt(rho*100)} % utilisation with a mean wait of ${fmt(w,1)} min.`;
+ m+=` The ${bn.n.toLowerCase()} ${bn.n==='Approach path'?'is':'are'} the bottleneck`+(bn.n==='Stands'?(o.tc>S.tB&&S.par!=='swap'?`, and charging (${fmt(o.tc)} min) sets the turnaround: more charger power or more stands help, more pads do not.`:': more stands or faster boarding help.'):bn.n==='Pads'?': a second pad or shorter pad occupancy helps.':': a second approach direction or closer spacing helps.');
+ $('msg').textContent=m;$('msg').className='msg'+(rho>=1?' warn':'')}
+const D0={nP:1,nS:4,tP:120,tS:90,tB:6,E:40,Pc:300,par:'par',D:20,px:3};
+presets($('pre'),[
+ {n:'Rooftop, 1 pad, 4 stands',v:{...D0},why:'A small city-centre vertiport.'},
+ {n:'Same, slow chargers',v:{...D0,Pc:100,D:16},why:'At 100 kW a 40 kWh recharge takes 24 min: the stands fill up and become the bottleneck.'},
+ {n:'Add a second pad',v:{...D0,Pc:100,nP:2,D:16},why:'Adding a pad does nothing while the stands are the bottleneck.'},
+ {n:'Battery swap',v:{...D0,Pc:100,par:'swap',D:16},why:'Swapping the pack takes the charging out of the turnaround.'},
+ {n:'Rush hour, 2 pads',v:{...D0,D:50,nP:2,nS:8,Pc:400},why:'Near capacity the mean wait grows very quickly.'},
+ {n:'Hub, 3 pads, 16 stands',v:{...D0,nP:3,nS:16,Pc:400,D:60},why:'With enough pads and stands, the shared approach path becomes the limit.'}
+],S,update);
+addEventListener('resize',update);update();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>

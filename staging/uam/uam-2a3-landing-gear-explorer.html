@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landing gear energy explorer</title>
+<meta name="claude:search" content="Interactive landing gear explorer for eVTOL aircraft: sink speed, stroke, absorber efficiency and rotor lift set the gear load factor, peak force and required stroke.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* UAM1p 2027 · 2A.3 Landing gear · draft explorer (first-order physics; every assumption is in the folds). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Stopping a vertical landing</h1>
+<p class="lead">At touchdown the landing gear has to absorb the aircraft's sink energy within its stroke. A short stroke or an inefficient absorber means a high load on the gear, the airframe and the people inside. Choose a landing case and a gear and see the load factor that results.</p>
+<p class="note"><b>Model used:</b> One energy balance: sink energy plus gravity over the stroke equals absorber efficiency times peak force times stroke. Rigid airframe, vertical touchdown, all legs at once, no tyre, no dynamic simulation. It runs in a few lines of JavaScript in your browser, for intuition and trends only; all assumptions are in the folds below.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Load factor versus stroke</h3>
+    <svg class="fig" id="nf" role="img" aria-label="Gear load factor versus stroke for four absorber types"></svg>
+    <div class="legend" id="leg"></div>
+  </div>
+  <div class="card">
+    <h3>Force along the stroke</h3>
+    <svg class="fig" id="fs" role="img" aria-label="Gear force versus stroke for the chosen absorber"></svg>
+    <p class="small">The area under the curve is the energy absorbed. An efficient absorber reaches its peak force early and holds it, so it uses the whole stroke; a spring builds up force linearly and has to reach twice the average.</p>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Touchdown</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>The energy balance, in three steps</summary>
+<ol>
+<li><b>Energy in.</b> At sink speed \(v\) the aircraft brings \(\tfrac12 m v^2\). While the gear strokes by \(s\), gravity adds \(mg(1-L)\,s\), where \(L\) is the share of the weight still carried by the rotors.</li>
+<li><b>Energy out.</b> The gear absorbs \(\eta\,F_{max}\,s\): the absorber efficiency \(\eta\) is the area under the force–stroke curve divided by the rectangle \(F_{max}\,s\).</li>
+<li><b>Load factor.</b> With \(n = F_{max}/(mg)\): \(\;n = \dfrac{1}{\eta}\left(\dfrac{v^2}{2 g s} + 1 - L\right)\). The stroke needed for an allowed \(n\) is \(s = \dfrac{v^2}{2g\,(\eta n - 1 + L)}\).</li>
+</ol>
+</details>
+<details>
+<summary>Assumptions (first-order, for trends only)</summary>
+<p class="small">Rigid airframe, vertical touchdown, all gear legs touch at once, tyre deflection neglected. Typical absorber efficiencies: oleo-pneumatic about 0.8, elastomer about 0.6, steel spring or skid about 0.5, crushable (one-shot, for crash) about 0.9. The landing cases use sink speeds that appear in the 2A.3 landing-gear reader; read the reader for the regulation each one comes from (for example the rotor-lift allowance and the limit drop height) before using them in a design.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+/* sliders: spec [{id,label,min,max,step,val,show:v=>string}] -> builds into container, returns state */
+function sliders(box,spec,S,onchange){
+  for(const c of spec){if(c.h){const h=document.createElement('h3');h.textContent=c.h;h.style.marginTop='14px';box.appendChild(h);continue}
+    S[c.id]=c.val;const l=document.createElement('label');l.htmlFor=c.id;l.innerHTML=`${c.label} <output id="o_${c.id}"></output>`;box.appendChild(l);
+    if(c.opts){const s=document.createElement('select');s.id=c.id;s.innerHTML=c.opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');s.value=c.val;box.appendChild(s);s.addEventListener('change',e=>{S[c.id]=e.target.value;clearPre();onchange()});continue}
+    const i=document.createElement('input');Object.assign(i,{type:'range',id:c.id,min:c.min,max:c.max,step:c.step,value:c.val});box.appendChild(i);
+    i.addEventListener('input',e=>{S[c.id]=+e.target.value;clearPre();onchange()})}
+  return ()=>{for(const c of spec)if(c.id){const el=$(c.id);el.value=S[c.id];$('o_'+c.id).textContent=c.show?c.show(S[c.id]):(c.opts?'':S[c.id])}};
+}
+function clearPre(){document.querySelectorAll('.pre button').forEach(x=>x.setAttribute('aria-pressed','false'))}
+function presets(box,list,S,onchange){list.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;if(p.why)b.title=p.why;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{Object.assign(S,p.v);clearPre();b.setAttribute('aria-pressed','true');onchange();if(p.why)$('why').textContent=p.why};box.appendChild(b)})}
+
+
+const S={};const g=9.81;
+const GT=[{id:'ol',n:'Oleo-pneumatic',eta:0.8,col:'#00a6d6'},{id:'el',n:'Elastomer',eta:0.6,col:'#1a7f37'},{id:'sp',n:'Steel spring / skid',eta:0.5,col:'#f0a500'},{id:'cr',n:'Crushable (one-shot)',eta:0.9,col:'#e03c31'}];
+const refresh=sliders($('ctl'),[
+ {h:'Landing case'},
+ {id:'v',label:'Sink speed at touchdown',min:0.5,max:12,step:0.05,val:3.05,show:v=>v.toFixed(2)+' m/s ('+(v/0.3048).toFixed(0)+' ft/s)'},
+ {id:'L',label:'Rotor lift still acting',min:0,max:0.9,step:0.01,val:0.67,show:v=>Math.round(v*100)+' % of weight'},
+ {id:'m',label:'Mass',min:200,max:3500,step:50,val:1500,show:v=>fmt(v)+' kg'},
+ {h:'Gear'},
+ {id:'gt',label:'Absorber type',val:'ol',opts:GT.map(t=>[t.id,t.n+' (η ≈ '+t.eta+')'])},
+ {id:'s',label:'Stroke',min:0.03,max:0.8,step:0.01,val:0.25,show:v=>(v*100).toFixed(0)+' cm'},
+ {id:'na',label:'Allowed load factor',min:1.5,max:20,step:0.5,val:3,show:v=>v+' g'}
+],S,update);
+const nOf=(eta,s)=>(S.v*S.v/(2*g*s)+1-S.L)/eta;
+function update(){refresh();const t=GT.find(x=>x.id===S.gt);const n=nOf(t.eta,S.s);
+ const ss=[];for(let i=0;i<=80;i++)ss.push(0.03+i*(0.8-0.03)/80);
+ const series=GT.map(x=>({pts:ss.map(s=>[s*100,nOf(x.eta,s)]),col:x.col,w:x.id===S.gt?3.5:1.8,dash:x.id===S.gt?'':'5 4'}));
+ const ymax=Math.max(6,Math.min(40,1.4*Math.max(n,S.na)));
+ lineChart($('nf'),{x:[0,80],y:[0,ymax],xl:'stroke [cm]',yl:'gear load factor n [g]',series,hl:[{y:S.na,label:'allowed '+S.na+' g'}],marks:[{x:S.s*100,y:n,col:t.col}]});
+ $('leg').innerHTML=GT.map(x=>`<span><i style="background:${x.col}"></i>${x.n}</span>`).join('');
+ // force-stroke shape with efficiency eta: ramp over 2(1-eta)s then plateau
+ const Fm=n*S.m*g/1000,xr=Math.max(0.0001,2*(1-t.eta)*S.s);const fpts=[[0,0],[xr*100,Fm],[S.s*100,Fm],[S.s*100,0]];
+ lineChart($('fs'),{x:[0,Math.max(10,S.s*100*1.15)],y:[0,Math.max(Fm,S.na*S.m*g/1000)*1.2],xl:'stroke [cm]',yl:'gear force [kN]',series:[{pts:fpts,col:t.col,w:3,fill:t.col}],hl:[{y:S.na*S.m*g/1000,label:'allowed'}]});
+ const E=0.5*S.m*S.v*S.v+S.m*g*(1-S.L)*S.s,den=t.eta*S.na-1+S.L,sreq=den>0?S.v*S.v/(2*g*den):Infinity;
+ const k=[['Gear load factor',fmt(n,1)+' g'],['Peak gear force',fmt(Fm,1)+' kN'],['Energy to absorb',fmt(E/1000,1)+' kJ'],['Stroke for '+S.na+' g',isFinite(sreq)?fmt(sreq*100)+' cm':'not possible'],['Stopping time ≈ 2s/v',fmt(2*S.s/S.v*1000)+' ms']];
+ $('kpi').innerHTML=k.map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ let m;if(n>S.na)m=`Too hard: ${fmt(n,1)} g is above the allowed ${S.na} g. This ${t.n.toLowerCase()} gear needs ${isFinite(sreq)?fmt(sreq*100)+' cm':'more than any'} of stroke, or a more efficient absorber.`;
+ else m=`Within the limit: ${fmt(n,1)} g with ${fmt(S.s*100)} cm of stroke. With a steel spring (η = 0.5) the same case would give ${fmt(nOf(0.5,S.s),1)} g.`;
+ if(S.v>6)m+=' At crash sink speeds the energy is about '+fmt(S.v*S.v/(3.05*3.05))+' times that of a 3.05 m/s limit drop: the gear alone cannot take it, so seats, subfloor and battery mounts must absorb energy too.';
+ $('msg').textContent=m;$('msg').className='msg'+(n>S.na?' warn':'')}
+const D={m:1500,L:0.67,s:0.25,na:3,gt:'ol'};
+presets($('pre'),[
+ {n:'Gentle landing, 1.52 m/s',v:{...D,v:1.52},why:'5 ft/s: a normal, firm vertical landing.'},
+ {n:'Limit drop, 3.05 m/s',v:{...D,v:3.05},why:'10 ft/s: a typical limit sink speed for drop tests of light aircraft and rotorcraft.'},
+ {n:'Same, with a skid',v:{...D,v:3.05,gt:'sp'},why:'A skid or spring gear (η ≈ 0.5) needs more stroke than an oleo for the same load.'},
+ {n:'Short stroke, 10 cm',v:{...D,v:3.05,s:0.10},why:'Halving the stroke roughly doubles the load factor: stroke is what you pay for in gear length and mass.'},
+ {n:'No rotor lift',v:{...D,v:3.05,L:0},why:'If the rotors are already unloaded at touchdown, the gear must also carry the full weight through the stroke.'},
+ {n:'Crash, 9.9 m/s',v:{...D,v:9.9,gt:'cr',na:15,s:0.30},why:'Crash cases carry about ten times the energy of a limit drop. Crushable structure and stroking seats share the work.'}
+],S,update);
+addEventListener('resize',update);update();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>

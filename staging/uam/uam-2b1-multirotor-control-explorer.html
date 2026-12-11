@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multirotor attitude control explorer</title>
+<meta name="claude:search" content="Interactive pitch-attitude control explorer for multirotor eVTOL vehicles: PD controller, rotor thrust lag, stability limit, moment saturation and step response.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* UAM1p 2027 · 2B.1 Dynamics of multirotor eVTOL · draft explorer (first-order physics; every assumption is in the folds). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Keeping a multirotor level</h1>
+<p class="lead">A multirotor has no tail and no ailerons: it tilts only by making some rotors push harder than others. Its attitude is not naturally stable, so a feedback loop has to do the work, and it can only be as fast as the rotors change their thrust. Ask for a 10° pitch step and see what the rotor lag does to the response.</p>
+<p class="note"><b>Model used:</b> A linear pitch-axis model: rigid body, PD controller and a first-order lag on rotor thrust, integrated in your browser. Hover only, small angles, no flapping, no sensor noise or delay, no full flight-dynamics model. It runs in a few lines of JavaScript in your browser, for intuition and trends only; all assumptions are in the folds below.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Pitch angle after a 10° command</h3>
+    <svg class="fig" id="th" role="img" aria-label="Pitch angle response over time"></svg>
+    <div class="legend"><span><i style="background:var(--cy)"></i>pitch angle</span><span><i style="background:var(--nv)"></i>command</span><span><i style="background:var(--gr)"></i>same gains, ideal rotors (no lag)</span></div>
+  </div>
+  <div class="card">
+    <h3>Pitch moment asked and delivered</h3>
+    <svg class="fig" id="mo" role="img" aria-label="Pitch moment demanded and delivered by the rotors"></svg>
+    <div class="legend"><span><i style="background:var(--am)"></i>controller demand</span><span><i style="background:var(--cy)"></i>delivered by rotors</span><span><i style="background:var(--rd)"></i>rotor limit</span></div>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Response</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>The model, in four steps</summary>
+<ol>
+<li><b>Moment from thrust.</b> Front rotors push less, rear rotors push more: the pitch moment is \(M = 2\,\Delta T\,\ell\) with arm \(\ell\). The vehicle responds as \(I\,\ddot\theta = M\).</li>
+<li><b>Rotor lag.</b> A fixed-pitch rotor changes thrust by changing rpm, so the delivered moment follows the demand with a time constant \(\tau\): \(\tau\,\dot M + M = M_{cmd}\). Bigger rotors have more inertia and a larger \(\tau\).</li>
+<li><b>Controller.</b> Proportional-derivative on attitude: \(M_{cmd} = I\left[\omega_n^2(\theta_c-\theta) - 2\zeta\omega_n\,q\right]\). Without lag this gives a second-order response with natural frequency \(\omega_n\) and damping \(\zeta\).</li>
+<li><b>Stability limit.</b> With lag the loop is third order: \(\tau s^3 + s^2 + 2\zeta\omega_n s + \omega_n^2 = 0\). The Routh criterion gives stability only if \(\omega_n < 2\zeta/\tau\). Slow rotors force a slow attitude loop.</li>
+</ol>
+</details>
+<details>
+<summary>Assumptions (first-order, for trends only)</summary>
+<p class="small">Pitch axis only, hover, small angles, rigid body. Inertia \(I = m\,(0.6\,\ell)^2\). The rotors can add or remove at most the chosen fraction of the hover thrust on each side; the demand is clipped there. Horizontal speed builds up as \(g\tan\theta\). No blade flapping, no aerodynamic damping, no sensor noise or delay (each of these makes the margin smaller). The 2B.1 rotorcraft notebook simulates a full single-rotor model; this page is for intuition about the control loop.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+/* sliders: spec [{id,label,min,max,step,val,show:v=>string}] -> builds into container, returns state */
+function sliders(box,spec,S,onchange){
+  for(const c of spec){if(c.h){const h=document.createElement('h3');h.textContent=c.h;h.style.marginTop='14px';box.appendChild(h);continue}
+    S[c.id]=c.val;const l=document.createElement('label');l.htmlFor=c.id;l.innerHTML=`${c.label} <output id="o_${c.id}"></output>`;box.appendChild(l);
+    if(c.opts){const s=document.createElement('select');s.id=c.id;s.innerHTML=c.opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');s.value=c.val;box.appendChild(s);s.addEventListener('change',e=>{S[c.id]=e.target.value;clearPre();onchange()});continue}
+    const i=document.createElement('input');Object.assign(i,{type:'range',id:c.id,min:c.min,max:c.max,step:c.step,value:c.val});box.appendChild(i);
+    i.addEventListener('input',e=>{S[c.id]=+e.target.value;clearPre();onchange()})}
+  return ()=>{for(const c of spec)if(c.id){const el=$(c.id);el.value=S[c.id];$('o_'+c.id).textContent=c.show?c.show(S[c.id]):(c.opts?'':S[c.id])}};
+}
+function clearPre(){document.querySelectorAll('.pre button').forEach(x=>x.setAttribute('aria-pressed','false'))}
+function presets(box,list,S,onchange){list.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;if(p.why)b.title=p.why;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{Object.assign(S,p.v);clearPre();b.setAttribute('aria-pressed','true');onchange();if(p.why)$('why').textContent=p.why};box.appendChild(b)})}
+
+
+const S={};const g=9.81,TH=10*Math.PI/180;
+const refresh=sliders($('ctl'),[
+ {h:'Controller'},
+ {id:'wn',label:'Asked natural frequency ωₙ',min:1,max:20,step:0.5,val:8,show:v=>v+' rad/s'},
+ {id:'z',label:'Asked damping ζ',min:0.2,max:1.2,step:0.05,val:0.7,show:v=>v.toFixed(2)},
+ {h:'Vehicle'},
+ {id:'tau',label:'Rotor thrust time constant τ',min:0.01,max:0.4,step:0.01,val:0.03,show:v=>(v*1000).toFixed(0)+' ms'},
+ {id:'m',label:'Mass',min:1,max:2000,step:1,val:2,show:v=>v>=100?v+' kg':v+' kg'},
+ {id:'l',label:'Rotor arm',min:0.15,max:4,step:0.05,val:0.25,show:v=>v.toFixed(2)+' m'},
+ {id:'dT',label:'Spare thrust per side',min:0.05,max:0.5,step:0.01,val:0.3,show:v=>'±'+Math.round(v*100)+' % of hover'}
+],S,update);
+function sim(lag){const I=S.m*Math.pow(0.6*S.l,2),Mmax=S.dT*S.m*g/2*2*S.l;const kp=I*S.wn*S.wn,kd=I*2*S.z*S.wn;const tau=lag?S.tau:1e-4;
+ let th=0,q=0,M=0,vx=0;const dt=0.0005,Tend=4;const out={t:[],th:[],Mc:[],M:[],vx:[]};let sat=0,peak=0,ts=0,div=false;
+ for(let k=0;k*dt<=Tend;k++){const t=k*dt;let Mc=kp*(TH-th)-kd*q;const Mcc=Math.max(-Mmax,Math.min(Mmax,Mc));if(Mcc!==Mc)sat++;
+  M=lag?M+dt*(Mcc-M)/tau:Mcc;q+=dt*M/I;th+=dt*q;vx+=dt*g*Math.tan(Math.max(-1.4,Math.min(1.4,th)));
+  if(Math.abs(th)>Math.PI/2)div=true;
+  if(k%20===0){out.t.push(t);out.th.push(th*180/Math.PI);out.Mc.push(Mc/Mmax);out.M.push(M/Mmax);out.vx.push(vx)}
+  peak=Math.max(peak,th);if(Math.abs(th-TH)>0.02*TH)ts=t}
+ return Object.assign(out,{Mmax,I,sat:sat*dt,peak,ts,div})}
+function update(){refresh();const a=sim(true),b=sim(false);
+ const thp=a.t.map((t,i)=>[t,a.th[i]]),thb=b.t.map((t,i)=>[t,b.th[i]]);
+ lineChart($('th'),{x:[0,4],y:[Math.max(-10,Math.min(-2,...a.th)),Math.min(30,Math.max(16,...a.th))],xd:1,xl:'time [s]',yl:'pitch angle [deg]',series:[{pts:[[0,10],[4,10]],col:css('--nv'),dash:'5 4',w:1.5},{pts:thb,col:'#6d7f96',w:2,dash:'3 3'},{pts:thp,col:'#00a6d6',w:3}]});
+ const mc=a.t.map((t,i)=>[t,a.Mc[i]]),md=a.t.map((t,i)=>[t,a.M[i]]);
+ lineChart($('mo'),{x:[0,4],y:[-2,2],xd:1,yd:1,xl:'time [s]',yl:'moment / rotor limit',series:[{pts:mc,col:'#f0a500',w:2},{pts:md,col:'#00a6d6',w:3}],hl:[{y:1,label:'limit'},{y:-1}]});
+ const lim=2*S.z/S.tau,ok=S.wn<lim,os=Math.max(0,(a.peak-TH)/TH*100);
+ const kp=[['Overshoot',a.div||!ok?'unstable':fmt(os)+' %'],['Settling time (2 %)',a.div||!ok||a.ts>3.9?'> 4 s':fmt(a.ts,2)+' s'],['Stability limit 2ζ/τ',fmt(lim,1)+' rad/s'],['Time at rotor limit',fmt(a.sat,2)+' s'],['Pitch inertia',a.I<10?fmt(a.I,3)+' kg·m²':fmt(a.I)+' kg·m²'],['Sideways speed after 1 s',fmt(a.vx[Math.min(a.vx.length-1,100)],1)+' m/s']];
+ $('kpi').innerHTML=kp.map(([x,y])=>`<div><b>${y}</b><span>${x}</span></div>`).join('');
+ let m;if(!ok)m=`Unstable: you ask for ωₙ = ${S.wn} rad/s, but with a rotor time constant of ${fmt(S.tau*1000)} ms the loop is only stable below 2ζ/τ = ${fmt(lim,1)} rad/s. Lower ωₙ, or make the rotors faster (smaller rotors, variable pitch).`;
+ else if(S.wn>0.3*lim)m=`Stable, at ${fmt(S.wn/lim*100)} % of the limit 2ζ/τ: the rotor lag already adds overshoot compared with the grey ideal response.`;
+ else m=`Comfortable margin: ωₙ is ${fmt(S.wn/lim*100)} % of the stability limit, so the response looks like the ideal second-order one.`;
+ if(a.sat>0.05)m+=` The controller asks more moment than the rotors can give for ${fmt(a.sat,2)} s: the response is limited by spare thrust, not by the gains.`;
+ $('msg').textContent=m;$('msg').className='msg'+(!ok?' warn':'')}
+const D={z:0.7,dT:0.3};
+presets($('pre'),[
+ {n:'Small camera drone',v:{...D,wn:8,tau:0.03,m:2,l:0.25},why:'Light rotors spin up in tens of milliseconds, so a fast, well-damped attitude loop is easy.'},
+ {n:'Two-seat multicopter, same gains',v:{...D,wn:8,tau:0.25,m:900,l:2.4},why:'Large fixed-pitch rotors take a quarter of a second to change rpm. The drone gains no longer work.'},
+ {n:'Two-seat multicopter, slower loop',v:{...D,wn:2.5,tau:0.25,m:900,l:2.4},why:'Lower the bandwidth below the limit 2ζ/τ: stable again, but the vehicle reacts more slowly to gusts.'},
+ {n:'Variable-pitch rotors',v:{...D,wn:6,tau:0.06,m:900,l:2.4},why:'Changing blade pitch is much faster than changing rpm of a heavy rotor, so a faster loop is possible.'},
+ {n:'Little spare thrust',v:{...D,wn:6,tau:0.06,m:900,l:2.4,dT:0.08},why:'Rotors near their maximum have little thrust left for control: the moment saturates and the step takes longer.'}
+],S,update);
+addEventListener('resize',update);update();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>

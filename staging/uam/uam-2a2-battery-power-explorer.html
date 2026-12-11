@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery and powertrain explorer</title>
+<meta name="claude:search" content="Interactive eVTOL battery sizing explorer: hover and cruise power along a mission, state of charge, pack energy and mass, C-rate, current and voltage.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* UAM1p 2027 · 2A.2 Powertrain components sizing · draft explorer (first-order physics; every assumption is in the folds). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Power for hover, energy for cruise</h1>
+<p class="lead">An electric VTOL needs two things from its battery: a lot of power for a few minutes of hover, and enough energy for the cruise. Fly the mission below and see which one sizes the pack, how hard the cells are pushed (C-rate) and what the last hover, at the lowest state of charge, asks of them.</p>
+<p class="note"><b>Model used:</b> Momentum theory for hover power and a lift-to-drag ratio for cruise power, plus simple battery bookkeeping (energy, usable window, pack mass, C-rate). Constant voltage, fixed take-off mass, no battery or thermal model. It runs in a few lines of JavaScript in your browser, for intuition and trends only; all assumptions are in the folds below.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Power along the mission</h3>
+    <svg class="fig" id="pw" role="img" aria-label="Battery power over mission time"></svg>
+    <div class="legend"><span><i style="background:var(--am)"></i>hover</span><span><i style="background:var(--rd)"></i>climb</span><span><i style="background:var(--cy)"></i>cruise</span><span><i style="background:var(--gr)"></i>reserve</span></div>
+  </div>
+  <div class="card">
+    <h3>State of charge</h3>
+    <svg class="fig" id="soc" role="img" aria-label="Battery state of charge over mission time"></svg>
+    <p class="small">The pack is sized so that the mission plus reserve uses exactly the usable window. The red line is the lowest allowed state of charge.</p>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Battery and powertrain</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>The sizing, in four steps</summary>
+<ol>
+<li><b>Hover power</b> from momentum theory: \(P_h = \dfrac{mg}{FM\,\eta_e}\sqrt{\dfrac{DL}{2\rho}}\), with disc loading \(DL\) and figure of merit \(FM\).</li>
+<li><b>Cruise power</b> \(P_c = \dfrac{mg\,V}{(L/D)\,\eta_p\,\eta_e}\); climb adds \(mg\,V_z/(\eta_p\eta_e)\) at \(V_z\) = 3 m/s for one minute.</li>
+<li><b>Pack energy and mass.</b> The reserve is flown before the landing hover, so the last hover always happens at the lowest state of charge. Mission energy \(E=\sum P_i t_i\). Only the usable window \(u\) of the pack can be used: \(E_{pack}=E/u\). Pack mass \(m_b = E_{pack}/(k\,e_{cell})\), where \(k\) is the ratio of cell mass to pack mass (housing, cooling, wiring, BMS).</li>
+<li><b>C-rate and current.</b> \(C = P/E_{pack}\) (per hour): 1C empties the pack in one hour. Current \(I = P/U\) at pack voltage \(U\); \(U/3.7\) V cells in series.</li>
+</ol>
+</details>
+<details>
+<summary>Assumptions (first-order, for trends only)</summary>
+<p class="small">Take-off mass is fixed (not closed with the battery mass; the 1.3 Mission-to-vehicle explorer does that). \(\rho\) = 1.225 kg/m³, \(\eta_p\) = 0.80, climb one minute at 3 m/s, descent energy neglected, hover time split equally between take-off and landing. Constant pack voltage; in reality the voltage drops with state of charge and under high current, so the final landing hover needs even more current than shown. Cell values are typical public figures for Li-ion; the 2A.2 lectures and the electrical supplement give the values to use in the course.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+/* sliders: spec [{id,label,min,max,step,val,show:v=>string}] -> builds into container, returns state */
+function sliders(box,spec,S,onchange){
+  for(const c of spec){if(c.h){const h=document.createElement('h3');h.textContent=c.h;h.style.marginTop='14px';box.appendChild(h);continue}
+    S[c.id]=c.val;const l=document.createElement('label');l.htmlFor=c.id;l.innerHTML=`${c.label} <output id="o_${c.id}"></output>`;box.appendChild(l);
+    if(c.opts){const s=document.createElement('select');s.id=c.id;s.innerHTML=c.opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');s.value=c.val;box.appendChild(s);s.addEventListener('change',e=>{S[c.id]=e.target.value;clearPre();onchange()});continue}
+    const i=document.createElement('input');Object.assign(i,{type:'range',id:c.id,min:c.min,max:c.max,step:c.step,value:c.val});box.appendChild(i);
+    i.addEventListener('input',e=>{S[c.id]=+e.target.value;clearPre();onchange()})}
+  return ()=>{for(const c of spec)if(c.id){const el=$(c.id);el.value=S[c.id];$('o_'+c.id).textContent=c.show?c.show(S[c.id]):(c.opts?'':S[c.id])}};
+}
+function clearPre(){document.querySelectorAll('.pre button').forEach(x=>x.setAttribute('aria-pressed','false'))}
+function presets(box,list,S,onchange){list.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;if(p.why)b.title=p.why;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{Object.assign(S,p.v);clearPre();b.setAttribute('aria-pressed','true');onchange();if(p.why)$('why').textContent=p.why};box.appendChild(b)})}
+
+
+const S={};const g=9.81,rho=1.225,ep=0.80;
+const refresh=sliders($('ctl'),[
+ {h:'Vehicle and mission'},
+ {id:'M',label:'Take-off mass',min:300,max:3500,step:50,val:1500,show:v=>fmt(v)+' kg'},
+ {id:'DL',label:'Disc loading',min:200,max:2500,step:50,val:600,show:v=>v+' N/m²'},
+ {id:'LD',label:'Cruise lift-to-drag ratio',min:3,max:18,step:0.5,val:12,show:v=>v},
+ {id:'V',label:'Cruise speed',min:80,max:320,step:10,val:200,show:v=>v+' km/h'},
+ {id:'R',label:'Range',min:10,max:250,step:5,val:60,show:v=>v+' km'},
+ {id:'Th',label:'Hover time, take-off + landing',min:30,max:300,step:10,val:120,show:v=>v+' s'},
+ {id:'Rs',label:'Reserve (cruise time)',min:0,max:30,step:1,val:20,show:v=>v+' min'},
+ {h:'Battery'},
+ {id:'e',label:'Cell energy density',min:150,max:450,step:10,val:260,show:v=>v+' Wh/kg'},
+ {id:'k',label:'Cell mass / pack mass',min:0.5,max:0.9,step:0.01,val:0.70,show:v=>Math.round(v*100)+' %'},
+ {id:'u',label:'Usable state-of-charge window',min:0.5,max:0.95,step:0.05,val:0.8,show:v=>Math.round(v*100)+' %'},
+ {id:'Cm',label:'Cell peak C-rate (1–2 min)',min:1,max:10,step:0.5,val:5,show:v=>v+'C'},
+ {id:'U',label:'Pack voltage',min:300,max:1000,step:50,val:800,show:v=>v+' V'},
+ {id:'ee',label:'Motor + inverter efficiency',min:0.8,max:0.97,step:0.01,val:0.9,show:v=>Math.round(v*100)+' %'}
+],S,update);
+function mission(){const W=S.M*g,V=S.V/3.6;const Ph=W*Math.sqrt(S.DL/(2*rho))/(0.72*S.ee),Pc=W*V/(S.LD*ep*S.ee),Pcl=Pc+W*3/(ep*S.ee);
+ const ph=[['hover',S.Th/2,Ph,'#f0a500'],['climb',60,Pcl,'#e03c31'],['cruise',S.R*1000/V,Pc,'#00a6d6'],['reserve',S.Rs*60,Pc,'#6d7f96'],['hover',S.Th/2,Ph,'#f0a500']];
+ const E=ph.reduce((a,p)=>a+p[1]*p[2],0)/3.6e6;const Ep=E/S.u;const mb=Ep*1000/(S.e*S.k);return {ph,Ph,Pc,Pcl,E,Ep,mb}}
+function update(){refresh();const o=mission();const tmax=o.ph.reduce((a,p)=>a+p[1],0)/60;
+ // power chart as steps per phase
+ const svg=$('pw');const pmax=Math.max(o.Ph,o.Pcl)/1000*1.15;const C=lineChart(svg,{x:[0,tmax],y:[0,pmax],xd:0,xl:'time [min]',yl:'battery power [kW]',series:[]});
+ let t=0,soc=1;const socp=[[0,100]];const cpos=[];
+ for(const [n,d,P,col] of o.ph){const x0=C.X(t/60),x1=C.X((t+d)/60);svgEl('rect',{x:x0,y:C.Y(P/1000),width:Math.max(1,x1-x0),height:C.Y(0)-C.Y(P/1000),fill:col,opacity:.85},svg);
+   const cr=P/1000/o.Ep;if(x1-x0>26||n==='hover')txt(svg,(x0+x1)/2,C.Y(P/1000)-6,fmt(cr,1)+'C',{'text-anchor':'middle','font-size':12,'font-weight':500});
+   t+=d;soc-=P*d/3.6e6/o.Ep;socp.push([t/60,soc*100])}
+ const cmY=S.Cm*o.Ep;if(cmY<pmax)svgEl('line',{x1:C.X(0),x2:C.X(tmax),y1:C.Y(cmY),y2:C.Y(cmY),stroke:'#e03c31','stroke-dasharray':'5 4','stroke-width':1.5},svg),txt(svg,C.X(tmax)-4,C.Y(cmY)-5,'cell limit '+S.Cm+'C',{'text-anchor':'end',fill:'#e03c31','font-size':11.5});
+ lineChart($('soc'),{x:[0,tmax],y:[0,100],xl:'time [min]',yl:'state of charge [%]',series:[{pts:socp,col:'#00a6d6',w:3,fill:'#00a6d6'}],hl:[{y:100*(1-S.u),label:'lowest allowed'}]});
+ const Ch=o.Ph/1000/o.Ep,I=o.Ph/S.U,frac=o.mb/S.M;
+ const k=[['Mission + reserve energy',fmt(o.E,1)+' kWh'],['Installed pack energy',fmt(o.Ep,1)+' kWh'],['Pack mass',fmt(o.mb)+' kg'],['Pack share of take-off mass',fmt(frac*100)+' %'],['Hover power',fmt(o.Ph/1000)+' kW'],['Hover C-rate',fmt(Ch,1)+'C'],['Hover current',fmt(I)+' A'],['Cells in series',fmt(S.U/3.7)]];
+ $('kpi').innerHTML=k.map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ const Epow=o.Ph/1000/S.Cm;let m;
+ if(Epow>o.Ep){m=`Power sizes this pack, not energy: to deliver ${fmt(o.Ph/1000)} kW at ${S.Cm}C the pack must hold at least ${fmt(Epow,1)} kWh, more than the ${fmt(o.Ep,1)} kWh the mission needs. Choose power cells (higher C-rate, lower Wh/kg), a lower disc loading, or a longer mission that makes the pack bigger anyway.`}
+ else m=`Energy sizes this pack: the hover only needs ${fmt(Ch,1)}C of the ${S.Cm}C the cells allow. The cruise takes ${fmt(100*o.ph[2][1]*o.ph[2][2]/3.6e6/o.E)} % of the mission energy, the two hovers ${fmt(100*(o.ph[0][1]+o.ph[4][1])*o.Ph/3.6e6/o.E)} %, the reserve ${fmt(100*o.ph[3][1]*o.ph[3][2]/3.6e6/o.E)} %.`;
+ if(frac>0.4)m+=` The pack is ${fmt(frac*100)} % of the take-off mass: with the structure, motors and payload this design will not close. Shorten the range or improve the battery.`;
+ $('msg').textContent=m;$('msg').className='msg'+(Epow>o.Ep||frac>0.4?' warn':'')}
+const D={M:1500,DL:600,LD:12,V:200,R:60,Th:120,Rs:20,e:260,k:0.70,u:0.8,Cm:5,U:800,ee:0.9};
+presets($('pre'),[
+ {n:'Air taxi, 60 km',v:{...D},why:'A tilt-rotor-like air taxi with today\'s cells: energy sizes the pack, the hover C-rate is moderate.'},
+ {n:'Short hop, 15 km',v:{...D,R:15},why:'For a short hop the pack is small, so the same hover power means a much higher C-rate: power starts to size the pack.'},
+ {n:'Multicopter, 30 km',v:{...D,DL:300,LD:4,V:100,R:30,M:900},why:'A low disc loading keeps hover power low, but a low effective L/D makes the cruise expensive.'},
+ {n:'Long range, 150 km',v:{...D,R:150},why:'The pack becomes a large share of the take-off mass: range is limited by specific energy.'},
+ {n:'Same, 2035 cells',v:{...D,R:150,e:400},why:'Better cells shrink the pack mass for the same energy. The C-rate does not change: it depends on pack energy, not on pack mass.'},
+ {n:'400 V instead of 800 V',v:{...D,U:400},why:'Halving the voltage doubles the current for the same power: thicker cables, more heat, heavier connectors.'}
+],S,update);
+addEventListener('resize',update);update();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>

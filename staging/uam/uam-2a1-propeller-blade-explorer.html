@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propeller blade section explorer</title>
+<meta name="claude:search" content="Interactive blade element momentum explorer for an urban air mobility propeller: velocity triangle, angle of attack, thrust loading along the blade, figure of merit and propulsive efficiency.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* UAM1p 2027 · 2A.1 Preliminary design of a UAM propeller · draft explorer (first-order physics; every assumption is in the folds). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>One blade section, one propeller</h1>
+<p class="lead">Every slice of a propeller blade is a small wing. It sees the rotation speed Ωr and the axial inflow V + vᵢ; together they set the inflow angle φ, and the blade pitch θ minus φ is the angle of attack α. Change the operating point and watch the angle of attack, the thrust loading along the blade and the efficiency move together.</p>
+<p class="note"><b>Model used:</b> Blade element momentum theory with an idealised airfoil (thin-airfoil lift slope, simple stall and drag) and Prandtl tip loss. No swirl, no compressibility, no real airfoil polars, no CFD. The 2A.1 notebook uses the more complete Adkins &amp; Liebeck method. It runs in a few lines of JavaScript in your browser, for intuition and trends only; all assumptions are in the folds below.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Velocity triangle at the chosen section</h3>
+    <svg class="fig" id="tri" role="img" aria-label="Velocity triangle at one blade section"></svg>
+    <p class="small" id="trinote"></p>
+    <h3 style="margin-top:10px">Angle of attack along the blade</h3>
+    <svg class="fig" id="alf" style="height:170px" role="img" aria-label="Angle of attack along the radius"></svg>
+  </div>
+  <div class="card">
+    <h3>Where the thrust comes from</h3>
+    <svg class="fig" id="span" role="img" aria-label="Thrust per metre of blade along the radius"></svg>
+    <p class="small">Thrust per metre of radius, all blades together. The area under the curve is the total thrust. The dashed line is the section shown in the triangle.</p>
+  </div>
+  <div class="card ctl" id="ctl"><h3>Operating point</h3></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Whole propeller</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>How the explorer computes it (blade element momentum theory, four steps)</summary>
+<ol>
+<li><b>Velocities.</b> At radius \(r\) the section sees \(\Omega r\) in the disc plane and \(V+v_i\) along the axis, so \(W=\sqrt{(\Omega r)^2+(V+v_i)^2}\) and \(\tan\varphi=(V+v_i)/(\Omega r)\). The angle of attack is \(\alpha=\theta(r)-\varphi\).</li>
+<li><b>Blade element.</b> Lift and drag per metre: \(\tfrac12\rho W^2 c\,C_l\) and \(\tfrac12\rho W^2 c\,C_d\). Projected on the axis and the disc plane: \(dT = \tfrac12\rho W^2 Bc\,(C_l\cos\varphi - C_d\sin\varphi)\,dr\) and \(dQ = \tfrac12\rho W^2 Bc\,(C_l\sin\varphi + C_d\cos\varphi)\,r\,dr\).</li>
+<li><b>Momentum.</b> The same annulus must accelerate the air: \(dT = 4\pi r\rho\,(V+v_i)\,v_i\,F\,dr\), with Prandtl's tip-loss factor \(F\). The explorer solves the two expressions for \(v_i\) at each of 40 stations.</li>
+<li><b>Totals.</b> \(T=\int dT\), \(P=\Omega\int dQ\). In cruise the propulsive efficiency is \(\eta = TV/P\); in hover the figure of merit is \(FM = T^{3/2}/(\sqrt{2\rho A}\,P)\), the ideal (momentum) power divided by the real power.</li>
+</ol>
+</details>
+<details>
+<summary>Assumptions (first-order, for trends only)</summary>
+<p class="small">Constant chord, hub at 15 % of the radius, sea-level air (\(\rho\) = 1.225 kg/m³, speed of sound 340 m/s). Thin-airfoil lift slope 5.7 per radian, stall at 12°, drag \(C_d = 0.009 + 1.0\,\alpha^2\) before stall and a steep rise after it; no compressibility, no swirl, no blade–blade interaction. "Helical" twist keeps the geometric pitch \(2\pi r\tan\theta\) constant along the blade, which is close to the Betz/Adkins optimum the 2A.1 notebook designs. The notebook (Adkins &amp; Liebeck method, real airfoil polars) gives the numbers to use in the assignment; this page is for intuition.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+/* sliders: spec [{id,label,min,max,step,val,show:v=>string}] -> builds into container, returns state */
+function sliders(box,spec,S,onchange){
+  for(const c of spec){if(c.h){const h=document.createElement('h3');h.textContent=c.h;h.style.marginTop='14px';box.appendChild(h);continue}
+    S[c.id]=c.val;const l=document.createElement('label');l.htmlFor=c.id;l.innerHTML=`${c.label} <output id="o_${c.id}"></output>`;box.appendChild(l);
+    if(c.opts){const s=document.createElement('select');s.id=c.id;s.innerHTML=c.opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');s.value=c.val;box.appendChild(s);s.addEventListener('change',e=>{S[c.id]=e.target.value;clearPre();onchange()});continue}
+    const i=document.createElement('input');Object.assign(i,{type:'range',id:c.id,min:c.min,max:c.max,step:c.step,value:c.val});box.appendChild(i);
+    i.addEventListener('input',e=>{S[c.id]=+e.target.value;clearPre();onchange()})}
+  return ()=>{for(const c of spec)if(c.id){const el=$(c.id);el.value=S[c.id];$('o_'+c.id).textContent=c.show?c.show(S[c.id]):(c.opts?'':S[c.id])}};
+}
+function clearPre(){document.querySelectorAll('.pre button').forEach(x=>x.setAttribute('aria-pressed','false'))}
+function presets(box,list,S,onchange){list.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;if(p.why)b.title=p.why;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{Object.assign(S,p.v);clearPre();b.setAttribute('aria-pressed','true');onchange();if(p.why)$('why').textContent=p.why};box.appendChild(b)})}
+
+
+const S={};const rho=1.225,a0=5.7,as=12*Math.PI/180,NST=40;
+const refresh=sliders($('ctl'),[
+ {id:'V',label:'Flight speed',min:0,max:80,step:1,val:0,show:v=>v+' m/s'},
+ {id:'rpm',label:'Rotational speed',min:600,max:3200,step:50,val:1800,show:v=>v+' rpm'},
+ {id:'th',label:'Pitch at 75 % radius',min:2,max:45,step:0.5,val:16,show:v=>v+'°'},
+ {h:'Geometry'},
+ {id:'R',label:'Radius',min:0.4,max:1.6,step:0.05,val:0.75,show:v=>v.toFixed(2)+' m'},
+ {id:'B',label:'Number of blades',min:2,max:6,step:1,val:3,show:v=>v},
+ {id:'c',label:'Chord',min:0.04,max:0.2,step:0.005,val:0.09,show:v=>(v*100).toFixed(1)+' cm'},
+ {id:'tw',label:'Twist',val:'hel',opts:[['hel','helical (constant geometric pitch)'],['lin','linear, 15° wash-out'],['flat','none (flat blade)']]},
+ {h:'Look at'},
+ {id:'x',label:'Section shown in the triangle',min:0.2,max:1,step:0.01,val:0.75,show:v=>'r/R = '+v.toFixed(2)}
+],S,update);
+function theta(r){const R=S.R,t75=S.th*Math.PI/180;if(S.tw==='hel'){const p=2*Math.PI*0.75*R*Math.tan(t75);return Math.atan(p/(2*Math.PI*r))}
+ if(S.tw==='lin')return t75+(15*Math.PI/180)*(0.75-r/R)/1;return t75}
+function polar(al){let cl,cd;if(Math.abs(al)<=as){cl=a0*al;cd=0.009+1.0*al*al}else{const s=Math.sign(al),e=Math.abs(al)-as;cl=s*Math.max(0.6,a0*as-1.5*e);cd=0.009+as*as+1.2*e+0.3*e*e}return [cl,cd]}
+function station(r){const Om=S.rpm*2*Math.PI/60,V=S.V,B=S.B,c=S.c,R=S.R,th=theta(r);
+ const ev=vi=>{const ua=V+vi,ut=Om*r,W2=ua*ua+ut*ut,ph=Math.atan2(ua,ut);const al=th-ph;const [cl,cd]=polar(al);
+  const f=Math.exp(-B*(R-r)/(2*r*Math.max(Math.sin(ph),0.02)));const F=Math.max(0.05,2/Math.PI*Math.acos(Math.min(1,f)));
+  const cn=cl*Math.cos(ph)-cd*Math.sin(ph),ct=cl*Math.sin(ph)+cd*Math.cos(ph);
+  return {g:4*Math.PI*r*rho*ua*vi*F-0.5*rho*W2*B*c*cn,dT:0.5*rho*W2*B*c*cn,dQ:0.5*rho*W2*B*c*ct*r,ph,al,W:Math.sqrt(W2),vi,ut,ua,th,cl}};
+ let lo=0,hi=200;if(ev(0).g>=0)return ev(0);for(let k=0;k<60;k++){const m=(lo+hi)/2;if(ev(m).g<0)lo=m;else hi=m}return ev((lo+hi)/2)}
+function solve(){const R=S.R,r0=0.15*R,dr=(R-r0)/NST;const st=[];let T=0,Q=0;
+ for(let i=0;i<NST;i++){const r=r0+(i+0.5)*dr;const s=station(Math.min(r,R*0.999));s.r=r;st.push(s);T+=s.dT*dr;Q+=s.dQ*dr}
+ const Om=S.rpm*2*Math.PI/60,P=Q*Om,A=Math.PI*R*R,n=S.rpm/60,D=2*R;
+ return {st,T,Q,P,A,J:S.V/(n*D),CT:T/(rho*n*n*D**4),CP:P/(rho*n**3*D**5),eta:S.V>0.5&&P>0?T*S.V/P:NaN,FM:S.V<0.5&&T>0&&P>0?Math.pow(T,1.5)/Math.sqrt(2*rho*A)/P:NaN,Mt:Math.hypot(Om*R,S.V)/340}}
+function drawTri(s){const svg=$('tri');svg.innerHTML='';const W=svg.clientWidth||500,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const ox=W*0.08,oy=H*0.92,sc=Math.min(W*0.84/s.ut,H*0.5/Math.max(s.ua,1),W*0.84/Math.max(s.W,1));
+ const ar=(x1,y1,x2,y2,col,lab,lx,ly)=>{svgEl('line',{x1,y1,x2,y2,stroke:col,'stroke-width':3,'marker-end':'url(#ah'+col.replace('#','')+')'},svg);if(lab)txt(svg,lx,ly,lab,{fill:col,'font-size':13,'font-weight':500})};
+ const defs=svgEl('defs',{},svg);for(const col of ['#00a6d6','#f0a500','#0c2340','#6d7f96']){const mk=svgEl('marker',{id:'ah'+col.slice(1),viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:6,markerHeight:6,orient:'auto-start-reverse'},defs);svgEl('path',{d:'M0,0L10,5L0,10z',fill:col},mk)}
+ const ex=ox+s.ut*sc,ey=oy-s.ua*sc;const nv=css('--nv');
+ svgEl('line',{x1:ox-10,x2:W-10,y1:oy,y2:oy,stroke:css('--line'),'stroke-dasharray':'3 3'},svg);txt(svg,ox-8,oy+16,'disc plane',{fill:css('--mute'),'font-size':11.5});
+ // chord line at theta
+ const L=Math.min(W*0.8,s.W*sc*1.05);svgEl('line',{x1:ox,y1:oy,x2:ox+L*Math.cos(s.th),y2:oy-L*Math.sin(s.th),stroke:'#6d7f96','stroke-width':7,opacity:.35,'stroke-linecap':'round'},svg);
+ txt(svg,ox+L*Math.cos(s.th),oy-L*Math.sin(s.th)-8,'chord line',{fill:'#6d7f96','font-size':12,'text-anchor':'end'});
+ ar(ox,oy,ex,oy,'#00a6d6','',0,0);ar(ex,oy,ex,ey,'#f0a500','',0,0);ar(ox,oy,ex,ey,'#0c2340','',0,0);
+ const lines=[['#00a6d6','Ωr (rotation) = '+fmt(s.ut)+' m/s'],['#b07800','V + vᵢ (inflow) = '+fmt(s.ua,1)+' m/s'],[nv,'W (resultant) = '+fmt(s.W)+' m/s'],['#6d7f96','θ (pitch) = '+fmt(s.th*180/Math.PI,1)+'°'],['#b07800','φ (inflow angle) = '+fmt(s.ph*180/Math.PI,1)+'°'],[Math.abs(s.al)>as?'#e03c31':'#1a7f37','α = θ − φ = '+fmt(s.al*180/Math.PI,1)+'°']];
+ lines.forEach(([c,t],i)=>txt(svg,10,18+i*18,t,{fill:c,'font-size':13,'font-weight':i===5?700:500}));
+ const rr=60;svgEl('path',{d:`M${ox+rr},${oy}A${rr},${rr} 0 0 0 ${ox+rr*Math.cos(s.ph)},${oy-rr*Math.sin(s.ph)}`,fill:'none',stroke:'#f0a500','stroke-width':1.5},svg);
+ const col=Math.abs(s.al)>as?'#e03c31':'#1a7f37';const r2=95;svgEl('path',{d:`M${ox+r2*Math.cos(s.ph)},${oy-r2*Math.sin(s.ph)}A${r2},${r2} 0 0 ${s.th>s.ph?0:1} ${ox+r2*Math.cos(s.th)},${oy-r2*Math.sin(s.th)}`,fill:'none',stroke:col,'stroke-width':2},svg);
+ txt(svg,ox+r2*Math.cos((s.ph+s.th)/2)+6,oy-r2*Math.sin((s.ph+s.th)/2)+4,'α',{fill:col,'font-size':14,'font-weight':700});
+ $('trinote').textContent=Math.abs(s.al)>as?'This section is stalled: α is above 12°. Lift falls and drag rises.':s.al<0?'Negative angle of attack: this section pulls backwards (windmilling).':'Attached flow. Lift coefficient '+fmt(s.cl,2)+'.'}
+function update(){refresh();const o=solve();const R=S.R;
+ const k=Math.min(NST-1,Math.max(0,Math.round((S.x*R-0.15*R)/((R-0.15*R)/NST)-0.5)));drawTri(o.st[k]);
+ const dT=o.st.map(s=>[s.r/R,s.dT]),al=o.st.map(s=>[s.r/R,s.al*180/Math.PI]);
+ const ymax=Math.max(50,...dT.map(p=>p[1]))*1.1,ymin=Math.min(0,...dT.map(p=>p[1]));
+ lineChart($('span'),{x:[0,1],y:[ymin,ymax],xd:1,xl:'radius r/R',yl:'thrust per metre [N/m]',series:[{pts:dT,col:'#00a6d6',fill:'#00a6d6'}],vl:[{x:S.x}]});
+ lineChart($('alf'),{x:[0,1],y:[Math.min(-5,...al.map(p=>p[1])),Math.max(20,...al.map(p=>p[1]))],xd:1,xl:'radius r/R',yl:'α [deg]',series:[{pts:al,col:'#f0a500'}],hl:[{y:12,label:'stall, 12°'},{y:0,col:'#6d7f96'}],vl:[{x:S.x}]});
+ const k1=[['Thrust',fmt(o.T)+' N'],['Torque',fmt(o.Q)+' N·m'],['Shaft power',fmt(o.P/1000,1)+' kW'],[S.V<0.5?'Figure of merit':'Efficiency η = TV/P',S.V<0.5?fmt(o.FM,2):fmt(o.eta,2)],['Advance ratio J = V/(nD)',fmt(o.J,2)],['Tip Mach number',fmt(o.Mt,2)]];
+ $('kpi').innerHTML=k1.map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ const outer=o.st.filter(s=>s.r/R>0.4);const stalled=outer.filter(s=>Math.abs(s.al)>as).length/outer.length,neg=o.st.filter(s=>s.dT<0).length/NST;let m;
+ if(o.T<=0)m='The propeller produces no net thrust: the pitch is too low for this flight speed (windmilling). Raise the pitch or the rpm.';
+ else if(stalled>0.3)m=`${fmt(stalled*100)} % of the outer blade (beyond 40 % radius, where the thrust is made) is stalled. The pitch is too high for this inflow: in hover a high pitch stalls the blade; in cruise the inflow is larger, so the same pitch works. (Some stall near the hub is normal and costs little.) This is why cruise propellers need variable pitch to also hover well.`;
+ else if(neg>0.1)m='Part of the blade pulls backwards (negative thrust loading). With little twist the root and the tip cannot both sit at a good angle of attack.';
+ else if(S.V<0.5)m=`Hover: the rotor lifts about ${fmt(o.T/9.81)} kg. A figure of merit of ${fmt(o.FM,2)} means ${fmt(100*(1-o.FM))} % of the power goes into profile drag, swirl and tip losses rather than into the ideal momentum change.`;
+ else m=`Cruise: ${fmt(100*o.eta)} % of the shaft power ends up as useful propulsive power TV. The rest is induced and profile loss. Try changing the pitch at this speed and look for the maximum efficiency.`;
+ if(o.Mt>0.7)m+=' The tip Mach number is above 0.7: expect a loud, tonal propeller and compressibility losses.';
+ $('msg').textContent=m;$('msg').className='msg'+(stalled>0.3||o.T<=0?' warn':'')}
+const B0={R:0.75,B:3,c:0.09,x:0.75};
+presets($('pre'),[
+ {n:'Hover, good pitch',v:{...B0,V:0,rpm:1800,th:16,tw:'hel'},why:'A typical lift rotor: attached flow on the outer blade (the hub region carries almost no load), most thrust between 60 % and 95 % of the radius.'},
+ {n:'Hover, too much pitch',v:{...B0,V:0,rpm:1800,th:36,tw:'hel'},why:'With no forward speed the inflow angle is small, so the cruise pitch of the next preset stalls most of the blade.'},
+ {n:'Cruise, same propeller',v:{...B0,V:60,rpm:1800,th:36,tw:'hel'},why:'The same 36° pitch now works: the inflow angle is larger at 60 m/s, so the angle of attack falls back below stall.'},
+ {n:'Cruise, hover pitch',v:{...B0,V:60,rpm:1800,th:16,tw:'hel'},why:'Fixed-pitch hover propeller at cruise speed: the inner blade windmills and the thrust collapses.'},
+ {n:'Flat blade in cruise',v:{...B0,V:60,rpm:1800,th:36,tw:'flat'},why:'Without twist the slow inner blade meets the air at a steep inflow angle: it gets a negative angle of attack and brakes, while the tip does all the work. Compare with "Cruise, same propeller".'},
+ {n:'Small, fast rotor',v:{...B0,V:0,rpm:3200,th:14,R:0.5,c:0.06,tw:'hel'},why:'Smaller rotors must spin faster for the same thrust: higher disc loading, more power per newton and a higher tip Mach number.'}
+],S,update);
+addEventListener('resize',update);update();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>
