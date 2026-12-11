@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beamforming explorer</title>
+<meta name="claude:search" content="Interactive beamforming explorer for a microphone array course: array layout, aperture, frequency and distance set the acoustic map, the Rayleigh resolution, grating lobes and sidelobe level; two sources resolved or not.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-MTA01x 2027 · 2.3 Acoustic imaging · draft explorer (first-order physics; every assumption is in the folds). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Beamforming explorer</h1>
+<p class="lead">A microphone array "listens" in one direction at a time by delaying and adding the microphone signals. Do that for every point of a scan plane and you get an acoustic map. Change the array, the frequency and the distance, and see when the map shows the true sources and when it shows ghosts.</p>
+<p class="note"><b>Model used:</b> conventional frequency-domain beamforming (delay-and-sum) on a scan plane parallel to the array, at one frequency. Sources are point monopoles of the same frequency, mutually incoherent, in a free and still medium (no flow, no shear layer, no reflections). Microphones are ideal and perfectly calibrated, with no background noise. It runs in your browser, for intuition and trends only; all assumptions are in the folds below.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Acoustic map</h3>
+    <canvas id="map" class="fig" style="height:auto;aspect-ratio:1/1" role="img" aria-label="Beamforming map in decibels over the scan plane, with true source positions marked"></canvas>
+    <div class="legend" id="cbar"></div>
+  </div>
+  <div class="card">
+    <h3>Microphone positions</h3>
+    <svg class="fig" id="arr" style="height:220px" role="img" aria-label="Positions of the microphones in the array plane"></svg>
+    <h3 style="margin-top:10px">Cut through the sources (y = 0)</h3>
+    <svg class="fig" id="cut" style="height:220px" role="img" aria-label="Map level along the line through the sources"></svg>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>What the array sees</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>How delay-and-sum works, in three steps</summary>
+<ol>
+<li><b>Measure.</b> Each microphone \(m\) records the pressure \(p_m\) at frequency \(f\). A monopole at \(\mathbf{x}_s\) gives \(p_m = a_s\,e^{-ikr_{sm}}/r_{sm}\), with \(k = 2\pi f/c_\infty\) and \(r_{sm}\) the source–microphone distance.</li>
+<li><b>Steer.</b> For a scan point \(\mathbf{x}\) at distance \(r_m\) from microphone \(m\), a source there would arrive with phase \(e^{-ikr_m}\). Multiplying each signal by \(e^{+ikr_m}\) undoes that delay (the time-domain equivalent is shifting each signal by \(r_m/c_\infty\)).</li>
+<li><b>Sum.</b> The map value is \(B(\mathbf{x}) = \big|\sum_m e^{ikr_m}\,p_m\big|^2 / \big(\sum_m 1/R_m\big)^2\), added up over incoherent sources (in practice computed as \(\mathbf{w}^H \mathbf{C}\,\mathbf{w}\) from the cross-spectral matrix \(\mathbf{C}\)). At a true source position all terms line up and \(B\) peaks; elsewhere they add with mixed phases and partly cancel.</li>
+</ol>
+</details>
+<details>
+<summary>Rules of thumb you can check here</summary>
+<ul>
+<li><b>Resolution (main-lobe width).</b> About \(1.22\,\lambda z/D\) (Rayleigh criterion for a circular aperture of diameter \(D\) at distance \(z\)). Two sources closer than this merge into one blob. Low frequency, a small array or a large distance all blur the map.</li>
+<li><b>Grating lobes.</b> A regular array with spacing \(d > \lambda/2\) produces copies of each source at an angular distance of about \(\lambda/d\) (spatial aliasing). Irregular layouts such as spirals spread that energy into lower, random sidelobes instead.</li>
+<li><b>Dynamic range.</b> The maximum sidelobe level (MSL) of the array's point-spread function sets how much weaker a second source can be and still be seen. A source more than |MSL| below the strongest one can hide among the sidelobes.</li>
+<li><b>Line arrays</b> resolve only along their own direction: perpendicular to it the main lobe is a long stripe.</li>
+</ul>
+</details>
+<details>
+<summary>Assumptions and limits</summary>
+<p class="small">Single frequency, no averaging and no measurement noise, so the map is the ideal noise-free result. No cross-spectral-matrix diagonal removal, no shading (all microphones weighted equally) and no deconvolution (DAMAS, CLEAN-SC and similar would sharpen the map). The scan plane is parallel to the array and contains the sources; real sources off this plane appear slightly defocused. In a wind tunnel, flow convection and the open-jet shear layer shift the apparent source positions; that correction is not included. Steering is phase-only (no amplitude correction per microphone) and normalised with the distances \(R_m\) to the centre of the scan plane, so a source away from the centre shows a slightly lower level; other normalisations used in research codes change levels by fractions of a dB here, not the shape of the map. Sound speed \(c_\infty\) = 343 m/s. The maximum sidelobe level is computed from the array's response to one source at the centre of the scan plane and only within the area shown.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+/* sliders: spec [{id,label,min,max,step,val,show:v=>string}] -> builds into container, returns state */
+function sliders(box,spec,S,onchange){
+  for(const c of spec){if(c.h){const h=document.createElement('h3');h.textContent=c.h;h.style.marginTop='14px';box.appendChild(h);continue}
+    S[c.id]=c.val;const l=document.createElement('label');l.htmlFor=c.id;l.innerHTML=`${c.label} <output id="o_${c.id}"></output>`;box.appendChild(l);
+    if(c.opts){const s=document.createElement('select');s.id=c.id;s.innerHTML=c.opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');s.value=c.val;box.appendChild(s);s.addEventListener('change',e=>{S[c.id]=e.target.value;clearPre();onchange()});continue}
+    const i=document.createElement('input');Object.assign(i,{type:'range',id:c.id,min:c.min,max:c.max,step:c.step,value:c.val});box.appendChild(i);
+    i.addEventListener('input',e=>{S[c.id]=+e.target.value;clearPre();onchange()})}
+  return ()=>{for(const c of spec)if(c.id){const el=$(c.id);el.value=S[c.id];$('o_'+c.id).textContent=c.show?c.show(S[c.id]):(c.opts?'':S[c.id])}};
+}
+function clearPre(){document.querySelectorAll('.pre button').forEach(x=>x.setAttribute('aria-pressed','false'))}
+function presets(box,list,S,onchange){list.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;if(p.why)b.title=p.why;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{Object.assign(S,p.v);clearPre();b.setAttribute('aria-pressed','true');onchange();if(p.why)$('why').textContent=p.why};box.appendChild(b)})}
+
+
+const S={};const C0=343;
+const refresh=sliders($('ctl'),[
+ {h:'Array'},
+ {id:'lay',label:'Layout',val:'sun',opts:[['sun','Spiral (sunflower)'],['grid','Regular grid'],['cross','Cross'],['line','Line (along x)'],['rnd','Random']]},
+ {id:'M',label:'Microphones',min:8,max:128,step:1,val:64,show:v=>v},
+ {id:'D',label:'Aperture D',min:0.1,max:2,step:0.01,val:1,show:v=>v.toFixed(2)+' m'},
+ {h:'Measurement'},
+ {id:'lf',label:'Frequency',min:Math.log10(500),max:Math.log10(20000),step:0.005,val:Math.log10(4000),show:v=>fmt(Math.pow(10,v)/1000,2)+' kHz'},
+ {id:'z',label:'Distance to scan plane z',min:0.3,max:5,step:0.05,val:1.5,show:v=>v.toFixed(2)+' m'},
+ {id:'W',label:'Map width',min:0.2,max:4,step:0.05,val:1.2,show:v=>v.toFixed(2)+' m'},
+ {h:'Sources'},
+ {id:'ns',label:'Number of sources',val:'2',opts:[['1','One source'],['2','Two sources']]},
+ {id:'sep',label:'Source separation',min:0,max:1,step:0.005,val:0.3,show:v=>(v*100).toFixed(0)+' cm'},
+ {id:'dL',label:'Source 2 weaker by',min:0,max:24,step:0.5,val:0,show:v=>v+' dB'},
+ {id:'dr',label:'Map dynamic range',min:6,max:30,step:1,val:15,show:v=>v+' dB'}
+],S,update);
+
+/* ---------- array layouts (all inside a disc or square of size D, centred) ---------- */
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function layout(){const M=S.M,R=S.D/2,P=[];
+ if(S.lay==='sun'){const ga=Math.PI*(3-Math.sqrt(5));for(let i=0;i<M;i++){const r=R*Math.sqrt((i+0.5)/M),t=i*ga;P.push([r*Math.cos(t),r*Math.sin(t)])}}
+ else if(S.lay==='grid'){const n=Math.max(2,Math.round(Math.sqrt(M))),d=S.D/(n-1);for(let i=0;i<n;i++)for(let j=0;j<n;j++)P.push([-R+i*d,-R+j*d])}
+ else if(S.lay==='cross'){const h=Math.max(2,Math.round(M/2)),d=S.D/(h-1);for(let i=0;i<h;i++){P.push([-R+i*d,0.0001*i]);P.push([0.0001*i,-R+i*d])}}
+ else if(S.lay==='line'){const d=S.D/(M-1);for(let i=0;i<M;i++)P.push([-R+i*d,0])}
+ else{const r=rng(7);while(P.length<M){const x=(2*r()-1)*R,y=(2*r()-1)*R;if(x*x+y*y<=R*R)P.push([x,y])}}
+ return P}
+
+/* ---------- beamforming ---------- */
+let MIC=[],k=0;
+function sources(){const s=[[S.ns==='2'?-S.sep/2:0,0,1]];if(S.ns==='2')s.push([S.sep/2,0,Math.pow(10,-S.dL/20)]);return s}
+/* B at (x,y): phase-only steering, B = sum_s |sum_m e^{+ik r_m} p_m|^2 / (sum_m 1/R_m)^2, R_m = distance mic to scan-plane centre.
+   Phase-only weights keep every source's peak exactly at its position (triangle inequality). */
+let G0=1;
+function Bval(x,y,SRC){const n=MIC.length;const cr=new Float64Array(n),ci=new Float64Array(n);
+ for(let m=0;m<n;m++){const dx=x-MIC[m][0],dy=y-MIC[m][1],r=Math.sqrt(dx*dx+dy*dy+S.z*S.z);cr[m]=Math.cos(k*r);ci[m]=Math.sin(k*r)}
+ let B=0;for(const s of SRC){let re=0,im=0;for(let m=0;m<n;m++){const p=s[3][m];re+=cr[m]*p[0]-ci[m]*p[1];im+=cr[m]*p[1]+ci[m]*p[0]}B+=(re*re+im*im)/(G0*G0)}return B}
+function withP(src){return src.map(([x,y,a])=>{const p=MIC.map(([mx,my])=>{const r=Math.sqrt((x-mx)**2+(y-my)**2+S.z*S.z);return[a*Math.cos(k*r)/r,-a*Math.sin(k*r)/r]});return[x,y,a,p]})}
+const N=111;
+function mapOf(SRC){const A=new Float64Array(N*N),h=S.W/2;for(let j=0;j<N;j++)for(let i=0;i<N;i++)A[j*N+i]=Bval(-h+S.W*i/(N-1),h-S.W*j/(N-1),SRC);return A}
+/* main lobe = hill around the peak (descending flood fill); MSL = max outside it */
+function mslOf(A){let c=Math.floor(N/2),pk=A[c*N+c];const inL=new Uint8Array(N*N),st=[[c,c]];inL[c*N+c]=1;
+ while(st.length){const[i,j]=st.pop(),v=A[j*N+i];for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=N||b>=N||inL[b*N+a])continue;if(A[b*N+a]<=v*1.0000001){inL[b*N+a]=1;st.push([a,b])}}}
+ let mx=0;for(let q=0;q<N*N;q++)if(!inL[q]&&A[q]>mx)mx=A[q];return mx>0?10*Math.log10(mx/pk):-Infinity}
+function width3(SRC1,ax){/* -3 dB width of the PSF along x (ax=0) or y (ax=1) */const L=Math.min(S.W,6*1.22*C0/(k*C0/(2*Math.PI))*S.z/S.D+0.05),n=301;let pk=Bval(0,0,SRC1),lo=null,hi=null;
+ for(let i=0;i<n;i++){const t=-L/2+L*i/(n-1);const v=ax?Bval(0,t,SRC1):Bval(t,0,SRC1);if(v>=pk/2){if(lo===null)lo=t;hi=t}}return(lo===null||hi>=L/2-1e-9||lo<=-L/2+1e-9)?Infinity:hi-lo}
+
+const cols=[[12,35,64],[31,95,139],[0,166,214],[240,165,0],[224,60,49]];
+function cmap(t){t=Math.max(0,Math.min(1,t))*(cols.length-1);const i=Math.min(cols.length-2,Math.floor(t)),f=t-i;return cols[i].map((c,q)=>Math.round(c+(cols[i+1][q]-c)*f))}
+
+function update(){refresh();const f=Math.pow(10,S.lf),lam=C0/f;k=2*Math.PI/lam;MIC=layout();G0=MIC.reduce((a,[x,y])=>a+1/Math.sqrt(x*x+y*y+S.z*S.z),0);
+ const SRC=withP(sources()),A=mapOf(SRC);let mx=0;for(const v of A)if(v>mx)mx=v;
+ /* map */
+ const cv=$('map'),px=Math.round(cv.clientWidth*devicePixelRatio)||480;cv.width=px;cv.height=px;const g=cv.getContext('2d');
+ const img=g.createImageData(N,N);for(let q=0;q<N*N;q++){const dB=10*Math.log10(A[q]/mx+1e-30),c=cmap(1+dB/S.dr);img.data.set([c[0],c[1],c[2],255],4*q)}
+ const off=document.createElement('canvas');off.width=N;off.height=N;off.getContext('2d').putImageData(img,0,0);g.imageSmoothingEnabled=true;g.drawImage(off,0,0,px,px);
+ const P=(x,y)=>[(x/S.W+0.5)*px,(0.5-y/S.W)*px];g.lineWidth=2*devicePixelRatio;
+ for(const s of SRC){const[a,b]=P(s[0],s[1]);g.strokeStyle='#fff';g.beginPath();g.arc(a,b,7*devicePixelRatio,0,7);g.stroke()}
+ const RR=1.22*lam*S.z/S.D;{const[a,b]=P(S.W/2-RR/2-0.04*S.W,-S.W/2+0.06*S.W);g.setLineDash([5,4]);g.strokeStyle='#fff';g.beginPath();g.arc(a,b,RR/2/S.W*px,0,7);g.stroke();g.setLineDash([]);
+  g.fillStyle='#fff';g.font=`${12*devicePixelRatio}px Roboto,Arial`;g.textAlign='right';g.fillText('Rayleigh width',a-RR/2/S.W*px-8*devicePixelRatio,b+4*devicePixelRatio)}
+ g.fillStyle='#fff';g.textAlign='left';g.fillText(`±${(S.W/2).toFixed(2)} m`,6*devicePixelRatio,16*devicePixelRatio);
+ $('cbar').innerHTML=`<span style="display:inline-block;width:160px;height:10px;border-radius:3px;background:linear-gradient(90deg,${cols.map(c=>'rgb('+c+')').join(',')})"></span><span>−${S.dr} dB … 0 dB (peak)</span><span>○ true source</span>`;
+ /* array */
+ const sv=$('arr');sv.innerHTML='';const Wd=sv.clientWidth||300,Hd=sv.clientHeight||220;sv.setAttribute('viewBox',`0 0 ${Wd} ${Hd}`);const cy0=Hd/2-8;const sc=(Math.min(Wd,Hd)-44)/Math.max(S.D,0.05);
+ svgEl('circle',{cx:Wd/2,cy:cy0,r:S.D/2*sc,fill:'none',stroke:css('--line'),'stroke-dasharray':'4 4'},sv);
+ for(const[x,y]of MIC)svgEl('circle',{cx:Wd/2+x*sc,cy:cy0-y*sc,r:3.2,fill:css('--cy')},sv);
+ txt(sv,6,Hd-6,`D = ${S.D.toFixed(2)} m, ${MIC.length} mics`,{fill:css('--mute'),'font-size':12});
+ let dmin=Infinity;if(S.lay==='grid'||S.lay==='line'||S.lay==='cross'){const n=S.lay==='grid'?Math.max(2,Math.round(Math.sqrt(S.M))):S.lay==='line'?S.M:Math.max(2,Math.round(S.M/2));dmin=S.D/(n-1)}
+ /* cut */
+ const pts=[],h=S.W/2;let cm=0;const cv1=[];for(let i=0;i<=300;i++){const x=-h+S.W*i/300,v=Bval(x,0,SRC);cv1.push([x,v]);if(v>cm)cm=v}
+ for(const[x,v]of cv1)pts.push([x*100,Math.max(-S.dr-3,10*Math.log10(v/mx+1e-30))]);
+ lineChart($('cut'),{x:[-h*100,h*100],y:[-S.dr-3,1],xl:'x [cm]',yl:'level [dB re peak]',series:[{pts,col:css('--cy'),w:2.5}],hl:[{y:-3,col:css('--gr'),label:'−3 dB'}],vl:SRC.map((s,i)=>({x:s[0]*100,col:css('--am'),label:'S'+(i+1)}))});
+ /* metrics from the point-spread function (one source at the centre) */
+ const PSF=withP([[0,0,1]]),Ap=mapOf(PSF),msl=mslOf(Ap),wx=width3(PSF,0),wy=width3(PSF,1);
+ let res=null;if(S.ns==='2'&&S.sep>0){const[a,b]=SRC;let mn=Infinity;for(let i=1;i<100;i++){const x=a[0]+(b[0]-a[0])*i/100;mn=Math.min(mn,Bval(x,0,SRC))}const lo=Math.min(Bval(a[0],0,SRC),Bval(b[0],0,SRC));res=10*Math.log10(lo/mn)}
+ const fw=v=>isFinite(v)?fmt(v*100,v<0.1?1:0)+' cm':'wider than map';
+ $('kpi').innerHTML=[[fmt(lam*100,1)+' cm','Wavelength λ'],[fmt(RR*100,RR<0.1?1:0)+' cm','Rayleigh width 1.22 λz/D'],[fw(wx)+(S.lay==='line'?' / '+fw(wy):''),S.lay==='line'?'−3 dB beam width x / y':'−3 dB beam width (measured)'],[isFinite(msl)?fmt(msl,1)+' dB':'none in map','Max. sidelobe level (MSL)'],[isFinite(dmin)?fmt(dmin*100,1)+' cm = '+fmt(dmin/lam,2)+' λ':'irregular','Microphone spacing']].map(([b,a])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ /* message */
+ let m=[],warn=false;
+ if(isFinite(dmin)&&dmin>lam/2&&S.lay!=='rnd'){m.push(`Spacing ${fmt(dmin/lam,2)} λ is above λ/2: expect grating lobes about ${fmt(Math.min(99,lam/dmin*S.z*100))} cm from each source in this plane (spatial aliasing).`);warn=true}
+ if(res!==null){if(res>=3)m.push(`The two sources are resolved: the map dips ${fmt(res,1)} dB between them (separation ${fmt(S.sep*100)} cm vs Rayleigh width ${fmt(RR*100)} cm).`);else{m.push(`The two sources merge into one blob (dip ${fmt(Math.max(0,res),1)} dB): ${fmt(S.sep*100)} cm is below the resolution here. Raise the frequency, enlarge the array or move it closer.`);warn=true}}
+ if(S.ns==='2'&&S.dL>0&&isFinite(msl)&&S.dL>-msl){m.push(`Source 2 is ${S.dL} dB weaker, more than the ${fmt(-msl,1)} dB sidelobe margin: in a real map it can hide among the sidelobes of source 1.`);warn=true}
+ if(S.lay==='line')m.push('A line array only resolves along x. Along y its main lobe is a long stripe.');
+ if(!m.length)m.push(`Clean map: main lobe about ${fmt(RR*100)} cm wide, sidelobes ${isFinite(msl)?fmt(-msl,1)+' dB':'well'} below the peak.`);
+ $('msg').textContent=m.join(' ');$('msg').className='msg'+(warn?' warn':'')}
+
+const D0={lay:'sun',M:64,D:1,lf:Math.log10(4000),z:1.5,W:1.2,ns:'2',sep:0.3,dL:0,dr:15};
+presets($('pre'),[
+ {n:'Low frequency: one blob',v:{...D0,lf:Math.log10(1000)},why:'At 1 kHz λ = 34 cm and the Rayleigh width is about 63 cm: two sources 30 cm apart cannot be told apart.'},
+ {n:'Higher frequency resolves them',v:{...D0,lf:Math.log10(4000)},why:'At 4 kHz the main lobe shrinks to about 16 cm and the two sources separate.'},
+ {n:'Regular grid: ghosts',v:{...D0,lay:'grid',lf:Math.log10(8000),W:2},why:'An 8 × 8 grid over 1 m has 14 cm spacing, more than λ/2 at 8 kHz: copies of each source (grating lobes) appear.'},
+ {n:'Same mics as a spiral',v:{...D0,lay:'sun',lf:Math.log10(8000),W:2},why:'The same 64 microphones in an irregular spiral: no grating lobes, only low scattered sidelobes.'},
+ {n:'Array too far away',v:{...D0,z:4.5},why:'Resolution scales with z/D: at three times the distance the sources merge again.'},
+ {n:'Weak second source',v:{...D0,lf:Math.log10(6000),dL:15,sep:0.5},why:'A source 15 dB below the main one is close to the sidelobe level: hard to trust in the map.'},
+ {n:'Line array',v:{...D0,lay:'line',M:32,lf:Math.log10(4000)},why:'A line resolves only along its own axis; the stripes show the missing resolution in y.'}
+],S,update);
+addEventListener('resize',update);update();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>

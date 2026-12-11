@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIV planner</title>
+<meta name="claude:search" content="Interactive particle image velocimetry planner: field of view, lens f-number, time between frames, seeding and window size give particle displacement, particle image size, Stokes number and a live synthetic correlation peak, with a peak locking test.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-MTA01x 2027 · 3.2 PIV · draft explorer (first-order physics; every assumption is in the folds). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>PIV planner</h1>
+<p class="lead">Particle image velocimetry measures velocity by photographing tracer particles twice and finding how far groups of them moved. Whether that works depends on a handful of choices: field of view, lens, time between frames, seeding and window size. Set up a measurement, look at the particle images and the correlation peak, and see which rules of thumb you break.</p>
+<p class="note"><b>Model used:</b> planar two-component PIV with one camera, a top-hat light sheet and a uniform flow along x (no velocity gradient inside a window). Particle images are diffraction-limited Gaussian spots; tracer lag follows Stokes drag for small spheres. The correlation is a plain direct cross-correlation of one window pair with a three-point Gaussian peak fit, no window shifting or multi-pass. It runs in your browser, for intuition and planning only; all assumptions are in the folds below.</p>
+<div class="grid">
+  <div class="card">
+    <h3>One interrogation window</h3>
+    <canvas id="img" style="width:100%;aspect-ratio:1/1;display:block;image-rendering:pixelated;border-radius:6px" role="img" aria-label="Synthetic particle images: frame A in cyan, frame B in amber, overlaid on the camera pixels"></canvas>
+    <div class="legend"><span><i style="background:#00a6d6"></i>frame A</span><span><i style="background:#f0a500"></i>frame B (after Δt)</span><span id="npx"></span></div>
+    <h3 style="margin-top:12px">Correlation plane</h3>
+    <canvas id="cor" style="width:100%;aspect-ratio:1/1;display:block;border-radius:6px" role="img" aria-label="Cross-correlation map of the window pair with the highest peak marked"></canvas>
+    <p class="small" id="corcap"></p>
+    <div class="pre"><button id="newp" aria-pressed="false">New particles</button></div>
+  </div>
+  <div class="card">
+    <h3>Rules of thumb</h3>
+    <div class="tw"><table id="rules"><thead><tr><th>Check</th><th>Now</th><th>Target</th><th></th></tr></thead><tbody></tbody></table></div>
+    <h3 style="margin-top:14px">Do the particles follow the flow?</h3>
+    <svg class="fig" id="stk" style="height:240px" role="img" aria-label="Particle amplitude response versus flow frequency, with the flow frequency and the acquisition Nyquist frequency marked"></svg>
+    <div class="legend"><span><i style="background:#00a6d6"></i>particle response</span><span><i style="background:#0c2340"></i>flow frequency U/ℓ</span><span><i style="background:#e03c31"></i>Nyquist f<sub>acq</sub>/2</span></div>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Your measurement</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Accuracy test</h3>
+  <p class="small">Runs 200 windows with random sub-pixel displacements around the current one and plots the error of each measured vector against the sub-pixel part of the true displacement. Errors that pull towards whole pixels (negative just above a whole pixel, positive just below) are <b>peak locking</b>; it appears when particle images are smaller than about 2 px. A constant negative offset is the bias of single-pass correlation towards zero, which grows with displacement.</p>
+  <div class="grid2">
+    <svg class="fig" id="hist" style="height:240px" role="img" aria-label="Error of 200 measured displacements versus the sub-pixel part of the true displacement"></svg>
+    <div><div class="pre"><button id="mc" aria-pressed="false">Run 200 windows</button></div><p class="msg" id="mcmsg">Not run yet.</p></div>
+  </div>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>From settings to rules, in four steps</summary>
+<ol>
+<li><b>Imaging.</b> Magnification \(M = N_{px}\,p / \mathrm{FOV}\) (sensor width over field of view, \(p\) = pixel pitch). A particle of diameter \(d_p\) gives an image \(d_\tau = \sqrt{(M d_p)^2 + d_{diff}^2}\), with the diffraction spot \(d_{diff} = 2.44\,\lambda\,(1+M)\,f_\#\) and \(\lambda\) = 532 nm. Depth of field: \(\delta z = 4.88\,\lambda f_\#^2\,\big((M+1)/M\big)^2\).</li>
+<li><b>Displacement.</b> On the sensor the particles move \(\Delta x = U\,\Delta t\,M/p\) pixels. The window of \(n\) pixels covers \(n\,p/M\) in the flow; with 50 % overlap the vector spacing is half that.</li>
+<li><b>Correlation.</b> The window of frame A is cross-correlated with the same window of frame B. The highest peak gives the displacement; a three-point Gaussian fit through the peak and its neighbours gives the sub-pixel part. Particles that leave the window (in plane) or the light sheet (out of plane) weaken the peak.</li>
+<li><b>Tracer fidelity.</b> A small sphere responds to the flow with relaxation time \(\tau_p = \rho_p d_p^2/(18\mu)\). For a flow time scale \(\tau_f = \ell/U\) the Stokes number is \(\mathrm{Stk} = \tau_p/\tau_f\); at frequency \(f\) the particle follows with amplitude \(1/\sqrt{1+(2\pi f\tau_p)^2}\).</li>
+</ol>
+</details>
+<details>
+<summary>Where the rules of thumb come from</summary>
+<ul>
+<li><b>Particle image about 2 to 3 px</b> (Raffel et al., <i>Particle Image Velocimetry</i>, Springer 2018): smaller images cause peak locking, larger ones raise the random error.</li>
+<li><b>One-quarter rule</b> (Keane &amp; Adrian 1990): in-plane displacement at most \(n/4\) and out-of-plane displacement at most a quarter of the light-sheet thickness, so that most particle pairs stay inside the window and the sheet.</li>
+<li><b>At least about 10 particle images per window</b> (Keane &amp; Adrian 1992) for a reliable peak.</li>
+<li><b>Stokes number below 0.1</b>: tracking error of about 1 % or less (Tropea, Yarin &amp; Foss, <i>Springer Handbook of Experimental Fluid Mechanics</i>, 2007).</li>
+<li><b>Displacement uncertainty about 0.1 px</b> for a well-set-up experiment, so a 10 px displacement has about 1 % random error; the dynamic range is \(\Delta x_{max}/0.1\,\mathrm{px}\).</li>
+<li><b>Sampling theorem</b>: with an acquisition rate \(f_{acq}\) you can resolve frequencies up to \(f_{acq}/2\). Below that, successive fields are uncorrelated snapshots: fine for mean and rms, not for spectra.</li>
+</ul>
+</details>
+<details>
+<summary>Assumptions and limits</summary>
+<p class="small">Uniform flow along x with a constant out-of-plane component; no velocity gradients, so the loss of correlation from shear is not modelled. Top-hat light sheet; particles are equally bright when inside it. Image noise is fixed at 3 % of the particle peak intensity; no background reflections. Pixels have a 100 % fill factor; real sensors with smaller fill factors show stronger peak locking than this model does. The correlation is direct (not FFT-based), single-pass, without window deformation; modern multi-pass processing relaxes the one-quarter rule and reduces errors further. Air at 20 °C (\(\mu\) = 1.81 × 10⁻⁵ Pa·s). Helium-filled soap bubbles are nearly neutrally buoyant, so Stokes' formula does not apply: the tool uses a time response of 20 µs, inside the 10–30 µs range reported by Scarano et al. (<i>Exp. Fluids</i> 56, 42, 2015).</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+/* sliders: spec [{id,label,min,max,step,val,show:v=>string}] -> builds into container, returns state */
+function sliders(box,spec,S,onchange){
+  for(const c of spec){if(c.h){const h=document.createElement('h3');h.textContent=c.h;h.style.marginTop='14px';box.appendChild(h);continue}
+    S[c.id]=c.val;const l=document.createElement('label');l.htmlFor=c.id;l.innerHTML=`${c.label} <output id="o_${c.id}"></output>`;box.appendChild(l);
+    if(c.opts){const s=document.createElement('select');s.id=c.id;s.innerHTML=c.opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');s.value=c.val;box.appendChild(s);s.addEventListener('change',e=>{S[c.id]=e.target.value;clearPre();onchange()});continue}
+    const i=document.createElement('input');Object.assign(i,{type:'range',id:c.id,min:c.min,max:c.max,step:c.step,value:c.val});box.appendChild(i);
+    i.addEventListener('input',e=>{S[c.id]=+e.target.value;clearPre();onchange()})}
+  return ()=>{for(const c of spec)if(c.id){const el=$(c.id);el.value=S[c.id];$('o_'+c.id).textContent=c.show?c.show(S[c.id]):(c.opts?'':S[c.id])}};
+}
+function clearPre(){document.querySelectorAll('.pre button').forEach(x=>x.setAttribute('aria-pressed','false'))}
+function presets(box,list,S,onchange){list.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;if(p.why)b.title=p.why;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{Object.assign(S,p.v);clearPre();b.setAttribute('aria-pressed','true');onchange();if(p.why)$('why').textContent=p.why};box.appendChild(b)})}
+
+
+const S={};const LAM=532e-9,MU=1.81e-5;
+const SEED={oil:{n:'DEHS / oil droplets, 1 µm',dp:1e-6,rho:912},tio:{n:'TiO₂ particles, 0.5 µm',dp:0.5e-6,rho:4230},wat:{n:'Water spray, 10 µm',dp:10e-6,rho:1000},hfsb:{n:'Helium-filled soap bubbles, 300 µm',dp:300e-6,tau:20e-6}};
+const lg=v=>Math.pow(10,v);
+const refresh=sliders($('ctl'),[
+ {h:'Flow'},
+ {id:'U',label:'Flow speed U',min:0.5,max:100,step:0.5,val:20,show:v=>v+' m/s'},
+ {id:'l',label:'Smallest structure ℓ',min:1,max:100,step:0.5,val:10,show:v=>v+' mm'},
+ {id:'w',label:'Out-of-plane velocity',min:0,max:50,step:1,val:10,show:v=>v+' % of U'},
+ {h:'Seeding'},
+ {id:'sd',label:'Tracer',val:'oil',opts:Object.entries(SEED).map(([k,v])=>[k,v.n])},
+ {id:'ppp',label:'Seeding density',min:0.005,max:0.1,step:0.001,val:0.03,show:v=>v.toFixed(3)+' particles/px'},
+ {h:'Camera and optics'},
+ {id:'fov',label:'Field of view (width)',min:10,max:1000,step:5,val:200,show:v=>v+' mm'},
+ {id:'npx',label:'Sensor width',min:512,max:6000,step:64,val:2048,show:v=>v+' px'},
+ {id:'pp',label:'Pixel pitch',min:3,max:20,step:0.1,val:6.5,show:v=>v.toFixed(1)+' µm'},
+ {id:'fn',label:'Lens f-number',min:1.4,max:22,step:0.1,val:11,show:v=>'f/'+v.toFixed(1)},
+ {id:'dz',label:'Light-sheet thickness',min:0.3,max:5,step:0.1,val:1.5,show:v=>v.toFixed(1)+' mm'},
+ {h:'Timing and processing'},
+ {id:'ldt',label:'Time between frames Δt',min:0,max:3,step:0.01,val:Math.log10(35),show:v=>fmt(lg(v),lg(v)<10?1:0)+' µs'},
+ {id:'n',label:'Window size',val:'32',opts:[['16','16 × 16 px'],['32','32 × 32 px'],['64','64 × 64 px']]},
+ {id:'lfa',label:'Acquisition rate (pairs/s)',min:0,max:Math.log10(20000),step:0.01,val:Math.log10(15),show:v=>fmt(lg(v),lg(v)<10?1:0)+' Hz'}
+],S,update);
+
+/* ---------- optics and derived quantities ---------- */
+function derive(){const p=S.pp*1e-6,M=S.npx*p/(S.fov*1e-3),sd=SEED[S.sd],dt=lg(S.ldt)*1e-6,n=+S.n;
+ const ddif=2.44*LAM*(1+M)*S.fn,dtau=Math.sqrt((M*sd.dp)**2+ddif**2),dpx=dtau/p;
+ const dx=S.U*dt*M/p,wobj=n*p/M,tau=sd.tau||sd.rho*sd.dp**2/(18*MU),tf=S.l*1e-3/S.U,stk=tau/tf,ff=S.U/(S.l*1e-3);
+ const dof=4.88*LAM*S.fn**2*((M+1)/M)**2,oop=S.w/100*S.U*dt/(S.dz*1e-3),NI=S.ppp*n*n,fa=lg(S.lfa);
+ return {p,M,ddif,dtau,dpx,dx,wobj,tau,tf,stk,ff,dof,oop,NI,fa,n,dt}}
+
+/* ---------- synthetic images ---------- */
+function erf(x){const t=1/(1+0.3275911*Math.abs(x));const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return x>=0?y:-y}
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function gauss(r){return Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r())}
+/* returns {A,B} Float32 n*n images; particles move dx px along x and dzf (fraction of sheet) out of plane */
+function render(n,dpx,dx,dzf,ppp,seed){const r=rng(seed),A=new Float32Array(n*n),B=new Float32Array(n*n);
+ const x0=-Math.max(0,dx)-4,x1=n+4-Math.min(0,dx),y0=-4,y1=n+4,N=Math.round(ppp*2*(x1-x0)*(y1-y0));/* z in [-1,1] sheet half-widths -> half are lit */
+ const sg=Math.max(dpx,0.3)/4,k=1/(Math.SQRT2*sg),R=Math.ceil(3*sg)+1;
+ for(let q=0;q<N;q++){const x=x0+(x1-x0)*r(),y=y0+(y1-y0)*r(),z=-1+2*r();
+  if(Math.abs(z)<=0.5)splat(A,x,y);if(Math.abs(z+dzf)<=0.5)splat(B,x+dx,y)}
+ function splat(I,x,y){const i0=Math.max(0,Math.floor(x)-R),i1=Math.min(n-1,Math.floor(x)+R),j0=Math.max(0,Math.floor(y)-R),j1=Math.min(n-1,Math.floor(y)+R);
+  if(i0>i1||j0>j1)return;const ex=[],ey=[];for(let i=i0;i<=i1+1;i++)ex.push(erf((i-x)*k));for(let j=j0;j<=j1+1;j++)ey.push(erf((j-y)*k));
+  /* peak-normalised so the brightest pixel of a centred image is ~1 */
+  const c=erf(0.5*k)*2;const sc=1/(c*c);
+  for(let j=j0;j<=j1;j++){const wy=ey[j-j0+1]-ey[j-j0];for(let i=i0;i<=i1;i++)I[j*n+i]+=sc*(ex[i-i0+1]-ex[i-i0])*wy}}
+ for(let q=0;q<n*n;q++){A[q]+=0.03*gauss(r);B[q]+=0.03*gauss(r)}
+ return {A,B}}
+/* direct cross-correlation over shifts sx in [xa,xb], sy in [-ry,ry]; returns map and peak info */
+function xcorr(A,B,n,xa,xb,ry){let ma=0,mb=0;for(let q=0;q<n*n;q++){ma+=A[q];mb+=B[q]}ma/=n*n;mb/=n*n;
+ const a=A.map(v=>v-ma),b=B.map(v=>v-mb);const W=xb-xa+1,H=2*ry+1,R=new Float32Array(W*H);
+ for(let sy=-ry;sy<=ry;sy++)for(let sx=xa;sx<=xb;sx++){let s=0;const i0=Math.max(0,-sx),i1=Math.min(n,n-sx),j0=Math.max(0,-sy),j1=Math.min(n,n-sy);
+  for(let j=j0;j<j1;j++){const ra=j*n,rb=(j+sy)*n+sx;for(let i=i0;i<i1;i++)s+=a[ra+i]*b[rb+i]}R[(sy+ry)*W+(sx-xa)]=s}
+ let bi=0;for(let q=1;q<R.length;q++)if(R[q]>R[bi])bi=q;const px=bi%W,py=Math.floor(bi/W);
+ let r2=0;for(let q=0;q<R.length;q++){const qx=q%W,qy=Math.floor(q/W);if(Math.abs(qx-px)<=2&&Math.abs(qy-py)<=2)continue;if(R[q]>r2)r2=R[q]}
+ const g=(m,c,p)=>{m=Math.log(Math.max(m,1e-9));c=Math.log(Math.max(c,1e-9));p=Math.log(Math.max(p,1e-9));const d=2*(m-2*c+p);return d===0?0:(m-p)/d};
+ let rmin=Infinity;for(const v of R)if(v<rmin)rmin=v;const off=R[bi]*1e-3-rmin;/* fit on a positive plane, as with an unsubtracted correlation */
+ const at=(x,y)=>(x<0||y<0||x>=W||y>=H)?R[bi]*1e-3:R[y*W+x]+off;
+ const ex=xa+px+g(at(px-1,py),at(px,py),at(px+1,py)),ey=-ry+py+g(at(px,py-1),at(px,py),at(px,py+1));
+ return {R,W,H,xa,ry,px,py,ex,ey,ppr:r2>0?R[bi]/r2:Infinity}}
+
+let seed=11;
+function cmapC(t){const c=[[12,35,64],[31,95,139],[0,166,214],[240,165,0],[224,60,49]];t=Math.max(0,Math.min(1,t))*(c.length-1);const i=Math.min(c.length-2,Math.floor(t)),f=t-i;return c[i].map((v,q)=>Math.round(v+(c[i+1][q]-v)*f))}
+function draw(d){const n=d.n,dzf=d.oop;const {A,B}=render(n,d.dpx,d.dx,dzf,S.ppp,seed);
+ /* image pair: A cyan, B amber, additive on dark navy */
+ const cv=$('img'),g=cv.getContext('2d');cv.width=n;cv.height=n;const im=g.createImageData(n,n);
+ for(let q=0;q<n*n;q++){const a=Math.max(0,Math.min(1,A[q])),b=Math.max(0,Math.min(1,B[q]));
+  im.data.set([Math.min(255,12+240*b),Math.min(255,35+166*a+165*b),Math.min(255,64+214*a),255],4*q)}g.putImageData(im,0,0);
+ $('npx').textContent=`${n} × ${n} camera pixels = ${fmt(d.wobj*1e3,d.wobj<0.01?2:1)} × ${fmt(d.wobj*1e3,d.wobj<0.01?2:1)} mm in the flow`;
+ /* correlation */
+ const h=n/2,C=xcorr(A,B,n,-h,h,h);let mx=-Infinity,mn=Infinity;for(const v of C.R){if(v>mx)mx=v;if(v<mn)mn=v}
+ const c2=$('cor'),gc=c2.getContext('2d'),px=Math.round(c2.clientWidth*devicePixelRatio)||400;c2.width=px;c2.height=px;
+ const im2=gc.createImageData(C.W,C.H);for(let q=0;q<C.R.length;q++){const t=(C.R[q]-Math.max(0,mn))/(mx-Math.max(0,mn)||1);const c=cmapC(t);im2.data.set([c[0],c[1],c[2],255],4*q)}
+ const off=document.createElement('canvas');off.width=C.W;off.height=C.H;off.getContext('2d').putImageData(im2,0,0);gc.imageSmoothingEnabled=false;gc.drawImage(off,0,0,px,px);
+ const P=(sx,sy)=>[(sx+h+0.5)/C.W*px,(sy+h+0.5)/C.H*px];gc.lineWidth=2*devicePixelRatio;
+ gc.strokeStyle='#fff';gc.setLineDash([4,4]);let [a,b]=P(0,0);gc.beginPath();gc.moveTo(a,0);gc.lineTo(a,px);gc.moveTo(0,b);gc.lineTo(px,b);gc.stroke();gc.setLineDash([]);
+ if(Math.abs(d.dx)<=h){[a,b]=P(d.dx,0);gc.beginPath();gc.arc(a,b,9*devicePixelRatio,0,7);gc.stroke()}
+ [a,b]=P(C.ex,C.ey);gc.fillStyle='#fff';gc.beginPath();gc.arc(a,b,4*devicePixelRatio,0,7);gc.fill();
+ const err=C.ex-d.dx,ok=Math.abs(err)<0.5&&Math.abs(C.ey)<0.5;
+ $('corcap').innerHTML=`Measured ${fmt(C.ex,2)} px, true ${fmt(d.dx,2)} px (white ring${Math.abs(d.dx)>h?': outside the plane':''}). Peak ratio ${isFinite(C.ppr)?fmt(C.ppr,1):'∞'} ${C.ppr<1.5?'(weak: the vector is not trustworthy)':'(1.5 or more is usually accepted)'}. ${ok?'Valid vector.':'<b>Wrong vector</b>: the highest peak is not the true displacement.'}`;
+ return ok}
+
+function rulesRow(name,now,target,ok,warnOnly){return `<tr><td>${name}</td><td>${now}</td><td>${target}</td><td style="color:${ok?css('--ok'):(warnOnly?css('--am'):css('--rd'))};font-weight:700">${ok?'✓':(warnOnly?'!':'✗')}</td></tr>`}
+let D;
+function update(){refresh();D=derive();const d=D;
+ const rows=[
+  rulesRow('Particle image',fmt(d.dpx,1)+' px','2 – 3 px',d.dpx>=1.8&&d.dpx<=4,d.dpx>4),
+  rulesRow('In-plane displacement',fmt(d.dx,1)+' px','≤ '+d.n/4+' px (n/4)',d.dx<=d.n/4&&d.dx>=1,false),
+  rulesRow('Out-of-plane loss',fmt(d.oop*100)+' % of sheet','≤ 25 %',d.oop<=0.25,false),
+  rulesRow('Particles per window',fmt(d.NI),'≥ 10',d.NI>=10,false),
+  rulesRow('Stokes number',d.stk<0.01?d.stk.toExponential(1):fmt(d.stk,2),'< 0.1',d.stk<0.1,false),
+  rulesRow('Window vs structure',fmt(d.wobj*1e3,1)+' mm','≤ ℓ/2 = '+fmt(S.l/2,1)+' mm',d.wobj*1e3<=S.l/2,true),
+  rulesRow('Depth of field',fmt(d.dof*1e3,1)+' mm','≥ sheet '+S.dz.toFixed(1)+' mm',d.dof*1e3>=S.dz,true),
+  rulesRow('Time resolution',fmt(d.fa/2)+' Hz','≥ U/ℓ = '+fmt(d.ff)+' Hz',d.fa/2>=d.ff,true)];
+ document.querySelector('#rules tbody').innerHTML=rows.join('');
+ const ok=draw(d);
+ /* Stokes response */
+ const pts=[];for(let e=0;e<=5;e+=0.02){const f=lg(e);pts.push([e,1/Math.sqrt(1+(2*Math.PI*f*d.tau)**2)])}
+ lineChart($('stk'),{x:[0,5],y:[0,1.05],xl:'frequency [Hz]',yl:'particle / flow amplitude',yd:1,series:[{pts,col:css('--cy'),w:3}],hl:[{y:0.99,col:css('--gr'),label:'99 %'}],vl:[{x:Math.log10(d.ff),col:css('--nv'),label:'U/ℓ'},{x:Math.log10(d.fa/2),col:css('--rd'),label:'Nyquist'}].filter(v=>v.x>=0&&v.x<=5)});
+ const sup='⁰¹²³⁴⁵';$('stk').querySelectorAll('text').forEach(t=>{if(/^[0-5]$/.test(t.textContent)&&t.getAttribute('text-anchor')==='middle')t.textContent='10'+sup[+t.textContent]});
+ $('kpi').innerHTML=[[fmt(d.M,3),'Magnification M'],[fmt(S.U*d.dt*1e3,3)+' mm',"Particle shift in the flow"],[fmt(d.wobj*1e3/2,2)+' mm','Vector spacing (50 % overlap)'],[fmt(d.dx/0.1)+' : 1','Dynamic range (Δx / 0.1 px)'],[(d.tau*1e6<10?fmt(d.tau*1e6,1):fmt(d.tau*1e6))+' µs','Tracer response time τp'],[fmt(1/(2*Math.PI*d.tau)/1000,1)+' kHz','Tracer cut-off 1/(2πτp)']].map(([b,a])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ const bad=[];
+ if(d.dx>d.n/2)bad.push(`The particles move ${fmt(d.dx,1)} px, more than half the window: the correlation cannot see the true peak at all. Shorten Δt or use a larger window.`);
+ else if(d.dx>d.n/4)bad.push(`The displacement (${fmt(d.dx,1)} px) breaks the one-quarter rule for ${d.n} px windows: too many particles leave the window and the peak weakens.`);
+ if(d.dx<2)bad.push(`Only ${fmt(d.dx,1)} px of displacement: with about 0.1 px uncertainty the relative error is ${fmt(10/Math.max(d.dx,0.01))} %. Lengthen Δt.`);
+ if(d.dpx<1.8)bad.push(`Particle images of ${fmt(d.dpx,1)} px are too small: expect peak locking (run the accuracy test below). Close the aperture (higher f-number) or defocus slightly.`);
+ if(d.oop>0.25)bad.push(`${fmt(d.oop*100)} % of the particles leave the light sheet between frames. Use a thicker sheet or a shorter Δt.`);
+ if(d.NI<10)bad.push(`Only about ${fmt(d.NI)} particles per window: seed more or use bigger windows.`);
+ if(d.stk>=0.1)bad.push(`Stokes number ${fmt(d.stk,2)}: the tracers lag the flow, so you measure particle velocity, not air velocity, in the smallest structures.`);
+ let m=bad.length?bad.join(' '):`All core rules met: ${fmt(d.dx,1)} px displacement, ${fmt(d.dpx,1)} px particle images, ${fmt(d.NI)} particles per window.`;
+ if(d.fa/2<d.ff)m+=` At ${fmt(d.fa)} pairs/s the fields are independent snapshots (Nyquist ${fmt(d.fa/2)} Hz < ${fmt(d.ff)} Hz): good for mean and rms, not for spectra or time histories.`;
+ $('msg').textContent=m;$('msg').className='msg'+(bad.length?' warn':'');
+ const key=JSON.stringify(S);if(key!==lastKey){lastKey=key;$('hist').innerHTML='';$('mcmsg').textContent='Not run for these settings yet.';$('mcmsg').className='msg'}}
+let lastKey='';
+
+$('newp').onclick=()=>{seed=(seed*7+3)%100000;draw(D)};
+$('mc').onclick=()=>{const d=D,n=d.n,h=n/2,base=Math.round(d.dx),r=rng(seed+1),fr=[],er=[],sc=[];let bad=0,i=0;$('mcmsg').textContent='Running…';
+ function chunk(){for(let c=0;c<20&&i<200;c++,i++){const dx=base+r()-0.5;const {A,B}=render(n,d.dpx,dx,d.oop,S.ppp,1000+i+seed*3);
+   const xa=n>32?Math.max(-h,Math.round(dx)-8):-h,xb=n>32?Math.min(h,Math.round(dx)+8):h;const C=xcorr(A,B,n,xa,xb,3);const e=C.ex-dx;if(Math.abs(e)>1){bad++;continue}er.push(e);sc.push([dx-Math.floor(dx),e])}
+  if(i<200){setTimeout(chunk,0);return}
+  const nb=10,bm=Array.from({length:nb},()=>[]);sc.forEach(([f,e])=>bm[Math.min(nb-1,Math.floor(f*nb))].push(e));
+  const line=bm.map((b,k)=>[(k+0.5)/nb,b.length?b.reduce((x,y)=>x+y,0)/b.length:0]);
+  const lim=Math.max(0.15,...sc.map(([f,e])=>Math.abs(e)))*1.1;
+  const L=lineChart($('hist'),{x:[0,1],y:[-lim,lim],xl:'sub-pixel part of the true displacement [px]',yl:'error [px]',xd:1,yd:2,series:[{pts:line,col:css('--nv'),w:3}],hl:[{y:0,col:css('--gr')}]});
+  for(const [f,e] of sc)svgEl('circle',{cx:L.X(f),cy:L.Y(e),r:2.4,fill:css('--cy'),opacity:.55},$('hist'));
+  const n2=Math.max(1,er.length),bias=er.reduce((a,e)=>a+e,0)/n2,rms=Math.sqrt(er.reduce((a,e)=>a+(e-bias)**2,0)/n2);
+  const amp=2*sc.reduce((a,[f,e])=>a+(e-bias)*(-Math.sin(2*Math.PI*f)),0)/Math.max(1,sc.length);
+  const lock=amp>0.015;
+  $('mcmsg').textContent=`${er.length} valid vectors, ${bad} wrong (error > 1 px). Random error ${fmt(rms,3)} px, mean bias ${fmt(bias,3)} px. `+(lock?`Peak locking: errors pull towards whole pixels with an amplitude of about ${fmt(amp,2)} px.`:'No clear peak locking.')+(d.dpx<1.8?' With particle images this small the random error also grows; compare with f/11.':'');
+  $('mcmsg').className='msg'+(lock||bad>10?' warn':'')}
+ chunk()};
+
+const D0={U:20,l:10,w:10,sd:'oil',ppp:0.03,fov:200,npx:2048,pp:6.5,fn:11,dz:1.5,ldt:Math.log10(35),n:'32',lfa:Math.log10(15)};
+presets($('pre'),[
+ {n:'A good setup',v:{...D0},why:'Wind-tunnel planar PIV: 200 mm field, 20 m/s, oil droplets, f/11, Δt = 35 µs. About 7 px displacement and 2–3 px particle images.'},
+ {n:'Δt too long',v:{...D0,ldt:Math.log10(150)},why:'About four times the Δt: particles move about 31 px, beyond half a 32 px window. The correlation peak at the true displacement is gone.'},
+ {n:'Lens wide open: tiny images',v:{...D0,fn:2.8},why:'At f/2.8 the particle images shrink below 1 px: the sub-pixel fit snaps to whole pixels. Run the accuracy test.'},
+ {n:'Strong 3D flow, thin sheet',v:{...D0,w:40,dz:0.5},why:'Out-of-plane motion takes particles out of the light sheet between frames; the correlation peak weakens and vectors drop out.'},
+ {n:'Heavy tracers',v:{...D0,sd:'wat',U:50,l:2,ldt:Math.log10(20)},why:'10 µm water droplets in 2 mm structures at 50 m/s: Stokes number far above 0.1, the particles cannot follow.'},
+ {n:'Large field with bubbles',v:{...D0,sd:'hfsb',fov:1000,U:10,ldt:Math.log10(500),ppp:0.02,fn:11,l:50,dz:5},why:'Helium-filled soap bubbles make metre-scale fields possible because each bubble scatters far more light than a 1 µm droplet.'},
+ {n:'Time-resolved',v:{...D0,npx:1024,pp:20,lfa:Math.log10(10000),fn:5.6,fov:100,ldt:Math.log10(40)},why:'A high-speed camera at 10 kHz resolves flow frequencies up to 5 kHz (Nyquist), at the cost of fewer and larger pixels.'}
+],S,update);
+addEventListener('resize',()=>update());update();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>
