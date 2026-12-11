@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numerical wave lab</title>
+<meta name="claude:search" content="Interactive numerical wave lab: a wave packet on a periodic grid shows dispersion, dissipation and instability for finite-difference schemes, points per wavelength and CFL number.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-CM01p 2027 · 2.1 Numerical solution of the wave equation · explorer C1 (exact Fourier-mode update of FD schemes). */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+</style></head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Numerical wave lab</h1>
+<p class="lead">A computer only knows the wave at grid points and time steps. Send a short wave packet across a periodic grid and see how many points per wavelength, the spatial scheme and the time step change what arrives: a wave that is too weak (dissipation), too slow or smeared out (dispersion), or one that blows up (instability).</p>
+<p class="note"><b>Model used:</b> the 1D advection equation \(\partial u/\partial t + c\,\partial u/\partial x = 0\) on a uniform periodic grid, finite-difference schemes in space and explicit time stepping. Every Fourier mode is advanced exactly with its amplification factor, so the result is the scheme's own answer with no extra error. No walls, no flow gradients, no viscosity, no non-linear effects. This is not the finite-element code of the graded assignment: use it for intuition, then use the notebook for your answers.</p>
+<div class="grid">
+  <div class="card">
+    <h3>The packet after it has travelled</h3>
+    <svg class="fig" id="wv" role="img" aria-label="Simulated and exact wave packet after travelling the chosen distance"></svg>
+    <div class="legend"><span><i style="background:var(--gr)"></i>exact</span><span><i style="background:var(--cy)"></i>simulated</span></div>
+    <p class="small">The window follows the exact packet, so a simulated packet that lags behind shows up to the left.</p>
+  </div>
+  <div class="card">
+    <h3>What the scheme does to each wavelength</h3>
+    <svg class="fig" id="mk" role="img" aria-label="Phase speed and amplitude per wavelength travelled versus points per wavelength"></svg>
+    <div class="legend"><span><i style="background:var(--cy)"></i>phase speed (% of c)</span><span><i style="background:var(--am)"></i>amplitude left after 1 wavelength (%)</span></div>
+    <p class="small">Read the curves at your points per wavelength (dashed line). Short waves (few points) are hit first.</p>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Result</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>How the lab computes the result</summary>
+<ol>
+<li><b>Space.</b> On a grid with spacing \(h\), a mode \(e^{ikx}\) sees the scheme's derivative \(\tfrac{1}{h}S(\kappa)\) instead of \(ik\), with \(\kappa = kh = 2\pi/\mathrm{PPW}\). Central schemes give a purely imaginary \(S\) (no damping, but \(\mathrm{Im}\,S<\kappa\): too slow); upwind schemes add a real part, which damps.</li>
+<li><b>Time.</b> With Courant number \(\mathrm{CFL}=c\,\Delta t/h\) and \(\lambda=-\mathrm{CFL}\,S\), one step multiplies the mode by \(G=1+\lambda\) (forward Euler) or \(G=1+\lambda+\lambda^2/2+\lambda^3/6+\lambda^4/24\) (RK4).</li>
+<li><b>Errors.</b> Amplitude after one wavelength: \(|G|^{\mathrm{PPW}/\mathrm{CFL}}\). Phase speed: \(c_{num}/c=-\arg G/(\mathrm{CFL}\,\kappa)\). The packet as a whole moves at the group speed, which errs more than the phase speed. If \(|G|>1\) for any wavelength, that mode grows every step: the scheme is unstable.</li>
+</ol>
+</details>
+<details>
+<summary>Schemes in the lab</summary>
+<p class="small">2nd-order central: \((u_{j+1}-u_{j-1})/2h\). 4th-order central: \((-u_{j+2}+8u_{j+1}-8u_{j-1}+u_{j-2})/12h\). 1st-order upwind: \((u_j-u_{j-1})/h\). 3rd-order upwind-biased: \((2u_{j+1}+3u_j-6u_{j-1}+u_{j-2})/6h\). Optimised (DRP-type) and compact schemes used in CAA codes push the phase-speed curve further to the left; Lattice Boltzmann solvers have their own, low-dissipation behaviour. The packet is a sine carrier with a Gaussian envelope about 3 wavelengths wide on a 2048-point grid.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+const N=2048;
+const SCH=[{id:'c2',n:'2nd-order central'},{id:'c4',n:'4th-order central'},{id:'u1',n:'1st-order upwind'},{id:'u3',n:'3rd-order upwind-biased'}];
+const TI=[{id:'rk4',n:'RK4 (4-stage Runge-Kutta)'},{id:'fe',n:'Forward Euler'}];
+const st={sch:'c2',ti:'rk4',ppw:8,cfl:0.5,dist:20};
+// complex helpers
+const C=(re,im)=>({re,im}),add=(a,b)=>C(a.re+b.re,a.im+b.im),mul=(a,b)=>C(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re),sc=(a,s)=>C(a.re*s,a.im*s),ex=t=>C(Math.cos(t),Math.sin(t));
+function S(s,k){ // symbol of h*d/dx for mode e^{ikx}
+  if(s==='c2')return C(0,Math.sin(k));
+  if(s==='c4')return C(0,(8*Math.sin(k)-Math.sin(2*k))/6);
+  if(s==='u1')return add(C(1,0),sc(ex(-k),-1));
+  // u3: (2e^{ik}+3-6e^{-ik}+e^{-2ik})/6
+  return sc(add(add(add(sc(ex(k),2),C(3,0)),sc(ex(-k),-6)),ex(-2*k)),1/6);
+}
+function G(s,ti,k,cfl){const l=sc(S(s,k),-cfl);let g=add(C(1,0),l);if(ti==='rk4'){const l2=mul(l,l),l3=mul(l2,l),l4=mul(l3,l);g=add(add(g,sc(l2,.5)),add(sc(l3,1/6),sc(l4,1/24)))}return g}
+const absC=a=>Math.hypot(a.re,a.im),argC=a=>Math.atan2(a.im,a.re);
+function perWave(s,ti,ppw,cfl){const k=2*Math.PI/ppw,g=G(s,ti,k,cfl);const nst=ppw/cfl;return {amp:Math.pow(absC(g),nst),cp:-argC(g)/(cfl*k)}}
+function groupSpeed(s,ti,ppw,cfl){const k=2*Math.PI/ppw,dk=1e-4;const ph=kk=>{const g=G(s,ti,kk,cfl);return -argC(g)/cfl};return (ph(k+dk)-ph(k-dk))/(2*dk)}
+function maxG(s,ti,cfl){let m=0;for(let i=1;i<=400;i++){m=Math.max(m,absC(G(s,ti,Math.PI*i/400,cfl)))}return m}
+// FFT (radix-2, in place)
+function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){const a=2*Math.PI/len*(inv?1:-1),wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let ur=1,ui=0;for(let j=0;j<len/2;j++){const p=i+j,q=p+len/2,xr=re[q]*ur-im[q]*ui,xi=re[q]*ui+im[q]*ur;re[q]=re[p]-xr;im[q]=im[p]-xi;re[p]+=xr;im[p]+=xi;const t=ur*wr-ui*wi;ui=ur*wi+ui*wr;ur=t}}}
+  if(inv)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}}
+function simulate(){const {sch,ti,ppw,cfl,dist}=st;const lam=ppw,sig=1.2*lam,x0=N/2;
+  const re=new Float64Array(N),im=new Float64Array(N);for(let j=0;j<N;j++){const d=j-x0;re[j]=Math.exp(-d*d/(2*sig*sig))*Math.cos(2*Math.PI*d/lam)}
+  const ex0=Array.from(re);fft(re,im,false);const steps=dist*ppw/cfl;let blow=false;
+  for(let m=0;m<N;m++){const mm=m<=N/2?m:m-N;const k=2*Math.PI*mm/N;const g=G(sch,ti,k,cfl);const a=absC(g),ph=argC(g);let mag=Math.pow(a,steps);if(!isFinite(mag)||mag>1e6){mag=Math.min(mag,1e6);blow=true}const t=ph*steps;const c=Math.cos(t)*mag,s=Math.sin(t)*mag;const r=re[m]*c-im[m]*s,i2=re[m]*s+im[m]*c;re[m]=r;im[m]=i2}
+  fft(re,im,true);return {u:re,ex:ex0,shift:dist*ppw,blow}}
+function draw(){const r=simulate();const {ppw,dist}=st;const gs0=groupSpeed(st.sch,st.ti,ppw,st.cfl);const lag0=isFinite(gs0)?(1-gs0)*dist:0;
+  const lo=Math.max(-Math.floor(0.45*N/ppw),Math.min(-6,Math.floor(-lag0-4))),hi=Math.min(6,Math.ceil(-lag0+4)>6?Math.ceil(-lag0+4):6);const pts=[],pe=[];
+  for(let d=Math.round(lo*ppw);d<=Math.round(hi*ppw);d++){const xc=d/ppw;const j=((Math.round(N/2+r.shift%N)+d)%N+N)%N;pts.push([xc,r.u[j]]);pe.push([xc,r.ex[N/2+d]||0])}
+  const ymax=Math.max(1.2,Math.min(4,Math.max(...pts.map(p=>Math.abs(p[1])))*1.1));
+  lineChart($('wv'),{x:[lo,hi],y:[-ymax,ymax],xl:'position relative to the exact packet (wavelengths)',yl:'u',xd:0,yd:1,series:[{pts:pe,col:css('--gr'),w:1.8,dash:'5 4'},{pts,col:css('--cy'),w:2.4}]});
+  const P=[];const A=[];for(let p=2.5;p<=40;p+=0.25){const w=perWave(st.sch,st.ti,p,st.cfl);P.push([p,100*w.cp]);A.push([p,100*Math.min(w.amp,1.6)])}
+  lineChart($('mk'),{x:[2.5,40],y:[0,130],xl:'points per wavelength (PPW)',yl:'% of exact',series:[{pts:P,col:css('--cy')},{pts:A,col:css('--am')}],vl:[{x:ppw,label:ppw+' PPW'}],hl:[{y:100,col:css('--gr')}]});
+  const w=perWave(st.sch,st.ti,ppw,st.cfl),gs=groupSpeed(st.sch,st.ti,ppw,st.cfl),mg=maxG(st.sch,st.ti,st.cfl);const unstable=mg>1+1e-9;
+  const ampD=Math.pow(w.amp,dist);
+  $('kpi').innerHTML=[[fmt(100*w.cp,2)+' %','phase speed'],[fmt(100*gs,1)+' %','group speed (packet)'],[unstable?'grows':fmt(100*ampD,1)+' %','amplitude after '+dist+' wavelengths'],[fmt(st.cfl*1,2),'CFL = c Δt / h'],[fmt(dist*ppw/st.cfl,0),'time steps'],[unstable?'unstable':'stable','max |G| = '+fmt(mg,4)]].map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+  const lag=(1-gs)*dist;let m='';
+  if(unstable)m=`Unstable: some wavelengths grow by a factor ${fmt(mg,3)} every step. ${st.ti==='fe'?'Forward Euler with a central or high-order scheme is unstable at any time step.':'Lower the CFL number.'}`;
+  else{m=`After ${dist} wavelengths the packet keeps ${fmt(100*ampD,0)} % of its amplitude and lags ${fmt(Math.abs(lag),1)} wavelengths ${lag<0?'ahead':'behind'} the exact one.`;if(ampD<0.5)m+=' Dissipation dominates: refine the grid or use a less dissipative scheme.';else if(Math.abs(lag)>0.5)m+=' Dispersion dominates: add points per wavelength or raise the scheme order.';else m+=' Good enough for this distance.'}
+  $('msg').textContent=m;$('msg').className='msg'+(unstable||ampD<0.5?' warn':'')}
+function ctl(){const sel=(k,arr,lab)=>`<label for="${k}">${lab}</label><select id="${k}">${arr.map(a=>`<option value="${a.id}">${a.n}</option>`).join('')}</select>`;
+  const rng=(k,lab,min,max,step)=>`<label>${lab}<output id="o_${k}"></output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}">`;
+  $('ctl').innerHTML='<h3>Settings</h3>'+sel('sch',SCH,'Spatial scheme')+sel('ti',TI,'Time stepping')+rng('ppw','Points per wavelength',3,40,0.5)+rng('cfl','CFL number',0.05,2,0.05)+rng('dist','Distance travelled (wavelengths)',1,200,1);
+  for(const k of ['sch','ti'])$(k).onchange=e=>{st[k]=e.target.value;sync()};
+  for(const k of ['ppw','cfl','dist'])$(k).oninput=e=>{st[k]=+e.target.value;sync()}}
+function sync(){for(const k of ['sch','ti','ppw','cfl','dist']){$(k).value=st[k];const o=$('o_'+k);if(o)o.textContent=st[k]}document.querySelectorAll('#pre button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===curPre));curPre='';draw()}
+let curPre='';
+const PRE=[
+ {k:'a',n:'Coarse grid',s:{sch:'c2',ti:'rk4',ppw:6,cfl:0.5,dist:20},w:'At 6 points per wavelength a 2nd-order central scheme keeps the amplitude but the packet falls behind and leaves a trail of short waves: pure dispersion.'},
+ {k:'b',n:'Same grid, 4th order',s:{sch:'c4',ti:'rk4',ppw:6,cfl:0.5,dist:20},w:'The same grid with a 4th-order stencil: the lag shrinks a lot. A higher-order scheme buys accuracy without more points.'},
+ {k:'c',n:'Upwind smears',s:{sch:'u1',ti:'rk4',ppw:12,cfl:0.5,dist:20},w:'1st-order upwind is very stable but very dissipative: even at 12 points per wavelength the packet nearly disappears. That is why plain upwind schemes are avoided for acoustics.'},
+ {k:'d',n:'Forward Euler blows up',s:{sch:'c2',ti:'fe',ppw:10,cfl:0.2,dist:20},w:'Forward Euler with a central scheme amplifies every wavelength a little at each step, whatever the time step: the solution grows without bound.'},
+ {k:'e',n:'Large time step',s:{sch:'c4',ti:'rk4',ppw:10,cfl:1.9,dist:20},w:'RK4 with a 4th-order scheme becomes unstable just above CFL ≈ 2.06. Close to the limit the time integration itself damps and delays the waves.'},
+ {k:'f',n:'Long distance',s:{sch:'c2',ti:'rk4',ppw:10,cfl:0.5,dist:150},w:'Errors add up with distance. 10 points per wavelength look fine for a short trip, but over 150 wavelengths the packet arrives far behind: far-field propagation needs more points or a better scheme.'}];
+function pre(){$('pre').innerHTML=PRE.map(p=>`<button data-k="${p.k}" aria-pressed="false">${p.n}</button>`).join('');document.querySelectorAll('#pre button').forEach(b=>b.onclick=()=>{const p=PRE.find(q=>q.k===b.dataset.k);Object.assign(st,p.s);$('why').textContent=p.w;curPre=p.k;const c=curPre;sync();document.querySelectorAll('#pre button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===c))})}
+ctl();pre();sync();addEventListener('resize',draw);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>
