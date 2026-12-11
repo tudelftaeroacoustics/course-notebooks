@@ -131,7 +131,7 @@ const R1=rng(7),PART=[...Array(260)].map(()=>[R1(),R1()]);
 
 /* ---------- header: course tag + direction chips ---------- */
 function header(dir,title,t){
-  txt('NRS · 4  Seeing or hearing',70,70,{s:26,c:MU});
+  txt('NRMS · 4  Seeing or hearing',70,70,{s:26,c:MU});
   const chips=[['SOUND → FLOW','s2f',1210],['FLOW → SOUND','f2s',1540]];
   for(const[l,k,x]of chips){const on=dir===k||dir==='both';rr(x,38,300,50,25,on?CY:'#fff',on?CY:LN,2);txt(l,x+150,72,{s:24,b:1,al:'center',c:on?'#fff':MU})}
   if(title)txt(title,70,150,{s:54,b:1,c:NV,a:fa(t,0,.6)});
