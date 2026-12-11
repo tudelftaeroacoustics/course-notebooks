@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wind turbine noise explorer</title>
+<meta name="claude:search" content="Interactive wind turbine trailing-edge noise explorer for a noise-reduction course. Watch the rotor from a ground observer, see the swish (level against blade position) from Doppler amplification and trailing-edge directivity, find which part of the blade makes the noise, and try tip speed, chord, distance and serrations. Includes guided questions, the Amiet prediction chain and assumptions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-NRS01x 2.1 · wind turbine noise. Merges nrs-wind-turbine-swish.html and nrs-amiet-pipeline.html.
+   Model (per blade segment): p² ∝ M⁵ δ* Δr D_h cos³β / d², D_h = BPM high-frequency trailing-edge directivity
+   (Brooks, Pope & Marcolini 1989), which contains the convective (Doppler) amplification. δ* from a flat plate
+   at zero angle of attack (the course's notebook model). Peak frequency from the BPM Strouhal St = f·δ* / U = 0.02 M^-0.6. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Roboto Condensed",Roboto,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.2vw,46px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:330px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.small{font-size:13.5px;color:var(--mute)}
+.lead{max-width:70ch;color:var(--mute);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,310px);gap:18px;align-items:stretch}
+.card{background:var(--panel);border-radius:10px;padding:14px;display:flex;flex-direction:column}
+.card h3{margin-bottom:2px}.card .fig{flex:1}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--cy);height:28px}
+.pre,.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:500 14px Roboto,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:8px 10px;min-height:40px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.read{font-size:14px;margin:6px 0 0;color:var(--mute)}.read b{color:var(--ink)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0 0}
+.kpi div{background:var(--panel);border-radius:8px;padding:8px 12px}.kpi b{display:block;font:700 22px "Roboto Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl{grid-column:1/-1}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}}
+.fgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px}
+@media(max-width:800px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+.big{font:700 clamp(34px,5vw,48px)/1 "Roboto Condensed",sans-serif;margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:8px}
+.st{border-top:3px solid var(--cy);padding-top:10px}.st p{margin:.3em 0;font-size:15px}
+.st .eq{overflow-x:auto;padding:4px 0;font-size:15px}
+.res{margin:26px 0 10px;padding:18px;border:2px solid var(--cy);border-radius:10px;overflow-x:auto}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin:0;padding:0;list-style:none;font-size:15px}
+.keys li{padding-left:14px;border-left:3px solid var(--k)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.two ul{padding-left:1.1em;margin:.3em 0}.two li{margin:.25em 0}
+.exp{display:grid;gap:10px}.exp button{text-align:left;width:100%}
+#expOut{min-height:3.2em;margin-top:10px;padding:10px 12px;border-left:3px solid var(--am);background:var(--bg);border-radius:0 8px 8px 0}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+<h1>Wind turbine noise: why the blades swish</h1>
+<p class="lead">The dominant source on a modern turbine is trailing-edge noise from the outer part of the blades. You stand on the ground, upwind, facing the rotor, which turns clockwise. Watch which blade position is loudest, then change the turbine and see what really lowers the noise.</p>
+<div class="grid">
+ <div class="card"><h3>The rotor, as you see it</h3><p class="small" style="margin:0">Ring colour: level of one blade at that position (dark blue quiet, orange loud). The highlighted blade carries the level shown on the right.</p>
+  <div class="fig"><canvas id="rot" aria-label="Rotor seen from the upwind observer with the level of each blade position"></canvas></div>
+  <div class="row"><button id="play" aria-pressed="true">Pause rotor</button><button id="snd">▶ Listen</button></div></div>
+ <div class="card"><h3>Level against blade position</h3><p class="small" style="margin:0">One blade (cyan) and all three blades together (navy), dB relative to the quietest one-blade position.</p>
+  <div class="fig"><svg id="sw" role="img" aria-label="Relative level against blade azimuth"></svg></div>
+  <div class="row"><button id="bD" aria-pressed="true">Doppler amplification</button><button id="bT" aria-pressed="true">Trailing-edge directivity</button></div></div>
+ <div class="card ctl" aria-label="Controls">
+  <h3>Turbine and observer</h3>
+  <div class="pre" id="pre"><button data-p="0">Small turbine</button><button data-p="1">2 MW onshore</button><button data-p="2">6 MW</button></div>
+  <label for="R"><span>Rotor radius R</span><output id="oR"></output></label><input id="R" type="range" min="5" max="110" step="1">
+  <label for="V"><span>Tip speed V<sub>tip</sub></span><output id="oV"></output></label><input id="V" type="range" min="30" max="110" step="1">
+  <label for="c"><span>Chord c (outer blade)</span><output id="oc"></output></label><input id="c" type="range" min="0.2" max="4" step="0.05">
+  <label for="X"><span>Your distance upwind</span><output id="oX"></output></label><input id="X" type="range" min="0.2" max="8" step="0.05">
+  <label for="b"><span>Serrations: edge angle β</span><output id="ob"></output></label><input id="b" type="range" min="0" max="60" step="1">
+  <p class="small" style="margin:4px 0 0">β = 0: straight edge. Howe: intensity ∝ cos³β, an ideal upper bound.</p>
+ </div>
+</div>
+<div class="kpi" id="kpi"></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2>Which part of the blade makes the noise?</h2>
+<p class="lead">Each segment's sound power grows with a high power of its local speed, and the local speed grows with radius. So the noise is concentrated at the tip: the course rule is that the outer 30 % gives about 90 % of the sound power.</p>
+<div class="fgrid">
+ <div><div class="fig" style="min-height:280px"><svg id="rad" role="img" aria-label="Sound power per blade segment along the radius"></svg></div>
+  <div class="row"><button data-n="5" aria-pressed="true">Edge noise, U⁵</button><button data-n="6">Compact dipole, U⁶</button></div></div>
+ <div><label class="small" for="a0">Compute only from this radius outwards: <output id="oa0"></output></label><input id="a0" type="range" min="0" max="95" step="1" value="70">
+  <div class="big" id="share"></div><p class="read" id="shareSay"></p>
+  <p class="small">Local speed ∝ radius (wind speed ignored), equal segments, same chord. The video gives U⁵ for small eddies (edge noise) and U⁶ for large, compact ones.</p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The prediction chain in four steps</h2>
+<p class="lead">This is the chain the Practical Examples notebook follows (Amiet's model, after Tian, Cotte and Chaigne). The explorer above keeps only the scaling of each step.</p>
+<div class="steps">
+ <div class="st"><h3>1 · Cut the blade into segments</h3><div class="eq">\[U(r)\approx\Omega r,\qquad M(r)=\frac{U(r)}{c_0}\]</div><p>Each segment is a 2D airfoil section with constant flow. Its noise is computed on its own.</p></div>
+ <div class="st"><h3>2 · Boundary layer at the edge</h3><div class="eq">\[\delta=0.37\,c\,{\rm Re}_c^{-1/5},\qquad \delta^*\approx\delta/8\]</div><p>Flat plate at zero angle of attack (no pressure gradient). A longer chord gives a thicker layer and lower frequencies.</p></div>
+ <div class="st"><h3>3 · Pressure becomes sound (Amiet)</h3><div class="eq">\[S_{pp}(\mathbf x,\omega)=\Big(\frac{\omega c\,x_3}{4\pi c_0S_0^2}\Big)^2\frac{L}{2}\,\Phi_{pp}(\omega)\,\ell_y(\omega)\,\big|\mathcal L\big|^2\]</div><p>Wall-pressure spectrum Φ<sub>pp</sub> (Goody) × spanwise correlation ℓ<sub>y</sub> × edge scattering 𝓛. Integrated over frequency this scales as M⁵ δ* L D/r².</p></div>
+ <div class="st"><h3>4 · Rotate and add up</h3><div class="eq">\[L_p=10\log_{10}\sum_{\rm blades}\sum_{\rm segments}10^{L_k/10}\]</div><p>Each segment moves, so its level depends on where it is: distance, Doppler amplification and directivity. Add energies, not decibels.</p></div>
+</div>
+<div class="res">\[\overline{p^2}\ \propto\ {\color{#e03c31}M^5}\,{\color{#6d7f96}\delta^*}\,L\,\frac{\color{#00a6d6}\bar D_h(\Theta,\Phi)}{r^2}\,{\color{#f0a500}\cos^3\beta},\qquad \bar D_h=\frac{2\sin^2(\Theta/2)\,\sin^2\Phi}{(1+M\cos\Theta)\,[1+(M-M_c)\cos\Theta]^2}\]</div>
+<ul class="keys">
+ <li style="--k:#e03c31"><b>M⁵</b>: speed is the strongest lever. Low-noise modes slow the rotor and cost 2–4 % energy per dB.</li>
+ <li style="--k:#6d7f96"><b>δ*</b>: boundary-layer displacement thickness at the edge; set by chord, Reynolds number and (in reality) angle of attack.</li>
+ <li style="--k:#00a6d6"><b>D̄<sub>h</sub></b>: cardioid, loudest towards the leading edge (Θ → 180°), amplified when the blade moves towards you. This makes the swish.</li>
+ <li style="--k:#f0a500"><b>cos³β</b>: sweeping the edge (serrations) weakens the scattering (Howe).</li>
+</ul>
+<p class="small">Θ: angle between the chord line (pointing downstream) and the observer; Φ: angle out of the blade's span–chord plane. M<sub>c</sub> ≈ 0.8 M. Directivity from Brooks, Pope and Marcolini (1989), as used by Oerlemans for wind turbines.</p>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap two">
+ <div><h2>Things to try</h2>
+  <div class="exp">
+   <button data-e="0">At which blade position is the swish loudest?</button>
+   <button data-e="1">Is the swish stronger close to the turbine or far away?</button>
+   <button data-e="2">Slow the rotor down by 10 %: how much quieter?</button>
+   <button data-e="3">Do you need to compute the whole blade?</button>
+   <button data-e="4">What do serrations buy you?</button>
+   <button data-e="5">Wider chord: louder or quieter, higher or lower?</button>
+  </div>
+  <div id="expOut" aria-live="polite">Pick a question; the controls will be set for you. Predict the answer before you read it.</div></div>
+ <div><h2>When can you trust it?</h2>
+  <ul>
+   <li><b>Trailing-edge noise only</b>: no inflow-turbulence (leading-edge), tip, bluntness, stall or mechanical noise.</li>
+   <li><b>Flat-plate boundary layer</b>: airfoil shape and angle of attack, which change δ* and the pressure gradient, are not included (as in the course notebook).</li>
+   <li><b>Simple rotor</b>: local speed = Ωr, wind speed and induction ignored; blades in a vertical plane, no tilt, cone or twist; same chord along the outer blade; hub height 1.2R.</li>
+   <li><b>Levels are relative</b>: the explorer shows changes in dB, not absolute SPL. Use the notebook for spectra and absolute levels.</li>
+   <li><b>Free field</b>: no ground reflection, wind shear or atmospheric absorption.</li>
+   <li><b>Serrations</b>: cos³β is Howe's ideal result; measured reductions are 3–5 dB, only at St = ωδ/U<sub>c</sub> &gt; 1, and serrations can add high-frequency noise.</li>
+  </ul>
+  <p class="small">AE-NRS01x · 2.1 wind turbine noise.</p></div>
+</div></section>
+
+<script>
+window.MathJax={tex:{inlineMath:[['\\(','\\)']]},svg:{fontCache:'global'}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const C0=340,NU=1.5e-5,TAU=2*Math.PI,D2R=Math.PI/180,NSEG=16,NAZ=120,R0=0.25;
+const PRESETS=[{R:10,V:60,c:0.6,X:1.5,b:0,name:'Small turbine'},{R:45,V:80,c:1.5,X:1.5,b:0,name:'2 MW onshore'},{R:85,V:90,c:2.5,X:1.5,b:0,name:'6 MW'}];
+const S={...PRESETS[1],n:5,useD:true,useT:true};let BASE={...PRESETS[1]};
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color;};
+const col=()=>({cy:'#00a6d6',nv:css('--nv'),am:'#f0a500',rd:'#e03c31',gr:'#6d7f96',mu:css('--mute'),ln:css('--line'),ink:css('--ink'),pn:css('--panel')});
+const dstar=(U,c)=>0.37*c*Math.pow(U*c/NU,-0.2)/8;
+/* energy (relative units) of one blade at azimuth psi (0 = 12 o'clock, clockwise as seen by the observer) */
+function blade(psi,s=S){const H=1.2*s.R,X=s.X*H;let E=0;
+  for(let k=0;k<NSEG;k++){const r=s.R*(R0+(1-R0)*(k+.5)/NSEG),dr=s.R*(1-R0)/NSEG,U=s.V*r/s.R,M=U/C0,Mc=.8*M;
+    const P=[0,r*Math.sin(psi),H+r*Math.cos(psi)],v=[0,Math.cos(psi),-Math.sin(psi)],yh=[0,Math.sin(psi),Math.cos(psi)];
+    const e=[X-P[0],-P[1],-P[2]],d=Math.hypot(...e);e[0]/=d;e[1]/=d;e[2]/=d;
+    const cT=-(e[1]*v[1]+e[2]*v[2]),ey=e[1]*yh[1]+e[2]*yh[2],ez=e[0],s2P=ez*ez/(ey*ey+ez*ez||1);
+    let D=1;if(s.useT)D*=(1-cT)*s2P;if(s.useD)D/=((1+M*cT)*(1+(M-Mc)*cT)**2);
+    E+=M**5*dstar(U,s.c)*dr*D/(d*d);}
+  return E*Math.cos(s.b*D2R)**3;}
+function curves(s=S){const one=[],all=[];for(let i=0;i<NAZ;i++)one.push(blade(i*TAU/NAZ,s));for(let i=0;i<NAZ;i++)all.push(one[i]+one[(i+NAZ/3)%NAZ]+one[(i+2*NAZ/3)%NAZ]);return{one,all};}
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+let CUR=curves();
+
+/* ---------- rotor ---------- */
+const cv=$('rot'),g=cv.getContext('2d');let psi=0,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
+const heat=t=>{const a=[12,35,64],b=[240,165,0];return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;};
+function frame(t){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  if(r.width){if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  if(playing)psi=(psi+Math.min(50,t-last)/1000*S.V/S.R)%TAU;
+  const W=r.width,H=r.height,c=col();g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const s=Math.min(W*.36,H*.36),cx=W/2,cy=H*.42,Lo=CUR.one.map(v=>10*Math.log10(v)),mn=Math.min(...Lo),mx=Math.max(...Lo);
+  g.fillStyle=c.ln;g.fillRect(cx-4,cy,8,H-cy-18);g.fillRect(0,H-18,W,18);
+  for(let i=0;i<NAZ;i++){const a0=i*TAU/NAZ-Math.PI/2;g.strokeStyle=heat((Lo[i]-mn)/(mx-mn||1));g.lineWidth=10;g.beginPath();g.arc(cx,cy,s+14,a0,a0+TAU/NAZ+.01);g.stroke();}
+  for(let k=0;k<3;k++){const a=(psi+k*TAU/3)%TAU,i=Math.floor(a/TAU*NAZ)%NAZ;g.strokeStyle=k?c.gr:heat((Lo[i]-mn)/(mx-mn||1));g.lineWidth=k?6:10;g.lineCap='round';
+    g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+s*Math.sin(a),cy-s*Math.cos(a));g.stroke();}
+  g.fillStyle=c.ink;g.beginPath();g.arc(cx,cy,7,0,TAU);g.fill();g.font='13px Roboto';g.fillStyle=c.mu;g.textAlign='center';
+  g.fillText('12',cx,cy-s-28);g.fillText('6',cx,cy+s+36);g.textAlign='left';g.fillText('3',cx+s+26,cy+5);g.textAlign='right';g.fillText('9',cx-s-26,cy+5);g.textAlign='left';
+  g.fillText('↻ clockwise',cx+s*.55,cy-s*.95);
+  const i0=Math.floor(psi/TAU*NAZ)%NAZ;if(gain&&actx){const e=CUR.all[i0]/Math.max(...CUR.all);gain.gain.setTargetAtTime(.25*Math.sqrt(e),actx.currentTime,.02);}
+  markSw(i0);}
+  last=t;requestAnimationFrame(frame);}
+$('play').onclick=()=>{playing=!playing;$('play').setAttribute('aria-pressed',playing);$('play').textContent=playing?'Pause rotor':'Play rotor';};
+$('play').textContent=playing?'Pause rotor':'Play rotor';$('play').setAttribute('aria-pressed',playing);
+
+/* ---------- swish curve ---------- */
+const sw=$('sw');let swGeom=null;
+function drawSw(){const W=sw.clientWidth,H=sw.clientHeight;if(!W)return;const c=col(),Lo=CUR.one.map(v=>10*Math.log10(v)),La=CUR.all.map(v=>10*Math.log10(v)),mn=Math.min(...Lo);
+  const a=Lo.map(v=>v-mn),b=La.map(v=>v-mn),top=Math.max(5,Math.ceil(Math.max(...a,...b)/5)*5),l=34,r=W-8,t=8,bt=H-26,X=i=>l+(r-l)*i/NAZ,Y=v=>bt-(bt-t)*v/top;let s='';
+  for(let v=0;v<=top;v+=5)s+=`<line x1="${l}" x2="${r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c.ln}"/><text x="${l-5}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="${c.mu}">${v}</text>`;
+  ['12','3','6','9','12'].forEach((q,i)=>s+=`<text x="${l+(r-l)*i/4}" y="${H-6}" font-size="12" text-anchor="${i?i===4?'end':'middle':'start'}" fill="${c.mu}">${q}</text>`);
+  const p=arr=>arr.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)).join('');
+  s+=`<path d="${p(b)}" fill="none" stroke="${c.nv}" stroke-width="2"/><path d="${p(a)}" fill="none" stroke="${c.cy}" stroke-width="2.6"/><circle id="swDot" r="6" fill="${c.ink}"/>`;
+  sw.innerHTML=s;swGeom={X,Y,a};}
+function markSw(i){if(!swGeom)return;const d=document.getElementById('swDot');if(d){d.setAttribute('cx',swGeom.X(i));d.setAttribute('cy',swGeom.Y(swGeom.a[i]));}}
+const tog=(id,k)=>$(id).onclick=()=>{S[k]=!S[k];$(id).setAttribute('aria-pressed',S[k]);upd();};tog('bD','useD');tog('bT','useT');
+
+/* ---------- radial share ---------- */
+const rad=$('rad');
+function drawRad(){const W=rad.clientWidth,H=rad.clientHeight;if(!W)return;const c=col(),N=40,a0=+$('a0').value,seg=[...Array(N)].map((_,k)=>((k+.5)/N)**S.n),tot=seg.reduce((x,y)=>x+y,0);
+  const inb=k=>(k+.5)/N*100>=a0,part=seg.reduce((s,v,k)=>s+(inb(k)?v:0),0),l=10,bt=H-24,bw=(W-l-8)/N,mx=seg[N-1];let s='';
+  seg.forEach((v,k)=>{const h=(bt-8)*v/mx;s+=`<rect x="${l+k*bw+1}" y="${bt-h}" width="${bw-2}" height="${h}" fill="${inb(k)?c.cy:c.ln}"/>`;});
+  [0,25,50,75,100].forEach(q=>s+=`<text x="${l+(W-l-8)*q/100}" y="${H-6}" font-size="12" text-anchor="${q?q===100?'end':'middle':'start'}" fill="${c.mu}">${q?q+' % R':'hub'}</text>`);
+  rad.innerHTML=s;$('oa0').textContent=a0+' %';$('share').textContent=(part/tot*100).toFixed(0)+' % of the power';
+  $('shareSay').innerHTML=`from the outer <b>${100-a0} %</b> of the blade. Computing only this part gives a total <b>${(-10*Math.log10(part/tot)).toFixed(1)} dB</b> below the full blade (U<sup>${S.n}</sup> per segment).`;}
+$('a0').oninput=drawRad;document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{S.n=+b.dataset.n;document.querySelectorAll('[data-n]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawRad();});
+
+/* ---------- key numbers ---------- */
+function drawKpi(){const Lo=CUR.one.map(v=>10*Math.log10(v)),La=CUR.all.map(v=>10*Math.log10(v)),Bc=curves({...BASE,n:5,useD:true,useT:true});
+  const im=Lo.indexOf(Math.max(...Lo)),clock=(im/NAZ*12||12).toFixed(1),dL=10*Math.log10(avg(CUR.all)/avg(Bc.all)),U9=.9*S.V,M9=U9/C0,d9=dstar(U9,S.c),fp=.02*M9**-.6*U9/d9,rpm=S.V/S.R*60/TAU;
+  $('kpi').innerHTML=`<div><span>Swish, one blade</span><b>${(Math.max(...Lo)-Math.min(...Lo)).toFixed(1)} dB</b><span>loudest at ${clock} o'clock</span></div><div><span>Modulation, three blades</span><b>${(Math.max(...La)-Math.min(...La)).toFixed(1)} dB</b></div><div><span>Average level vs ${BASE.name}</span><b>${dL>=0?'+':'−'}${Math.abs(dL).toFixed(1)} dB</b></div><div><span>Rotor speed · tip Mach</span><b>${rpm.toFixed(1)} rpm</b><span>M<sub>tip</sub> = ${(S.V/C0).toFixed(2)}</span></div><div><span>Peak frequency at 0.9R</span><b>${fp.toFixed(0)} Hz</b><span>δ* = ${(d9*1000).toFixed(1)} mm</span></div>`;}
+
+/* ---------- sound ---------- */
+let actx=null,gain=null;
+$('snd').onclick=()=>{try{if(actx){actx.close();actx=null;gain=null;$('snd').textContent='▶ Listen';return;}
+  actx=new (window.AudioContext||window.webkitAudioContext)();const len=actx.sampleRate*2,buf=actx.createBuffer(1,len,actx.sampleRate),d=buf.getChannelData(0);let b0=0;
+  for(let i=0;i<len;i++){b0=.97*b0+.03*(Math.random()*2-1);d[i]=b0*6;}
+  const src=actx.createBufferSource();src.buffer=buf;src.loop=true;const bp=actx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=Math.min(2000,Math.max(200,.02*(.9*S.V/C0)**-.6*.9*S.V/dstar(.9*S.V,S.c)));bp.Q.value=.7;
+  gain=actx.createGain();gain.gain.value=.05;src.connect(bp).connect(gain).connect(actx.destination);src.start();$('snd').textContent='■ Stop sound';}catch(e){$('snd').textContent='Audio not available';}};
+
+/* ---------- controls ---------- */
+const fmt={R:v=>v+' m',V:v=>v+' m/s',c:v=>v.toFixed(2)+' m',X:v=>v.toFixed(2)+' × hub height',b:v=>v?v+'°':'0° (straight)'};
+const keys=['R','V','c','X','b'];
+function sync(){keys.forEach(k=>{$(k).value=S[k];$('o'+k).textContent=fmt[k](S[k]);});document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',PRESETS[+b.dataset.p].name===S.name));
+  $('bD').setAttribute('aria-pressed',S.useD);$('bT').setAttribute('aria-pressed',S.useT);}
+function upd(){CUR=curves();sync();requestAnimationFrame(()=>{drawSw();drawRad();drawKpi();});}
+keys.forEach(k=>$(k).addEventListener('input',e=>{S[k]=+e.target.value;S.name='';upd();}));
+$('pre').addEventListener('click',e=>{const p=e.target.dataset.p;if(p!=null){Object.assign(S,PRESETS[+p],{useD:true,useT:true});BASE={...PRESETS[+p]};upd();}});
+
+/* ---------- guided questions ---------- */
+const reset=(p=1)=>{Object.assign(S,PRESETS[p],{useD:true,useT:true});BASE={...PRESETS[p]};};
+const lvl=s=>10*Math.log10(avg(curves(s).all));
+const EXP=[
+ ()=>{reset();upd();const Lo=CUR.one.map(v=>10*Math.log10(v)),im=Lo.indexOf(Math.max(...Lo)),iq=Lo.indexOf(Math.min(...Lo));
+  return `Loudest at about <b>${(im/NAZ*12).toFixed(1)} o'clock</b>, quietest at about <b>${(iq/NAZ*12).toFixed(1)} o'clock</b>: the downward-moving blade (3 o'clock side) comes towards you, so it is Doppler-amplified, and its leading edge points at you, the loud side of the trailing-edge cardioid. The upward blade moves away with its trailing edge towards you. Switch off one effect at a time to see which does what.`;},
+ ()=>{reset();S.X=0.5;upd();const a=Math.max(...CUR.one.map(v=>10*Math.log10(v)))-Math.min(...CUR.one.map(v=>10*Math.log10(v)));const s2={...S,X:6};const c2=curves(s2).one.map(v=>10*Math.log10(v)),b=Math.max(...c2)-Math.min(...c2);
+  return `At 0.5 hub heights the one-blade swing is <b>${a.toFixed(1)} dB</b>, at 6 hub heights <b>${b.toFixed(1)} dB</b>. Close by, distance changes along the circle add to the swing; far away only directivity and Doppler remain, and the swing settles. The course quotes 5–15 dB measured near the turbine. Drag the distance slider yourself.`;},
+ ()=>{reset();upd();const a=lvl(S);S.V=Math.round(S.V*.9);upd();const b=lvl(S);
+  return `Tip speed from ${PRESETS[1].V} to ${S.V} m/s: the average level drops by <b>${(a-b).toFixed(1)} dB</b>. M⁵ alone gives 50 log₁₀(0.9) = −2.3 dB; the slightly thicker boundary layer at lower Reynolds number takes a little back. This is how low-noise modes work, at a cost of 2–4 % of annual energy per dB.`;},
+ ()=>{reset();upd();$('a0').value=70;drawRad();
+  return `See the bar chart below the rotor: with U⁵ per segment, the outer 30 % of the blade gives about <b>90 %</b> of the sound power, so computing only those segments is within about 0.5 dB of the full blade. Switch to U⁶ and move the slider to see how the share changes.`;},
+ ()=>{reset();upd();const a=lvl(S);S.b=45;upd();const b=lvl(S);
+  return `With the edge swept at β = 45° Howe's cos³β gives <b>${(a-b).toFixed(1)} dB</b> less. That is the ideal; with the real convection speed of the eddies, measured serrations give 3–5 dB, and only at high frequency (St = ωδ/U<sub>c</sub> &gt; 1). They can also add noise at the highest frequencies.`;},
+ ()=>{reset();upd();const a=lvl(S),f1=.02*(.9*S.V/C0)**-.6*.9*S.V/dstar(.9*S.V,S.c);S.c=+(S.c*2).toFixed(2);upd();const b=lvl(S),f2=.02*(.9*S.V/C0)**-.6*.9*S.V/dstar(.9*S.V,S.c);
+  return `Doubling the chord thickens the boundary layer (δ* ∝ c<sup>4/5</sup>): the level rises by <b>${(b-a).toFixed(1)} dB</b> and the peak frequency at 0.9R drops from <b>${f1.toFixed(0)}</b> to <b>${f2.toFixed(0)} Hz</b>. In reality the angle of attack and the airfoil shape matter more than the chord, which is why low-noise airfoils target δ* and the skin friction at the edge.`;}
+];
+document.querySelector('.exp').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)$('expOut').innerHTML=EXP[+b.dataset.e]();});
+
+const ro=new ResizeObserver(()=>{drawSw();drawRad();});[sw,rad].forEach(el=>ro.observe(el));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',upd);
+new MutationObserver(upd).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+upd();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

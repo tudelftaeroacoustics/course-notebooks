@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jet noise explorer</title>
+<meta name="claude:search" content="Interactive jet mixing noise explorer for a noise-reduction course. Set jet speed, nozzle diameter, density ratio and microphone position to see Lighthill's eighth-power law, the convective-amplification directivity and a Doppler-shifted spectrum around Strouhal 0.2. Includes guided questions, the four-step derivation from Lighthill's analogy and model assumptions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-NRS01x 2.3 · jet noise. Replaces nrs-jet-noise-derivation.html (its six steps are kept as the derivation band).
+   Physics: Lighthill power law P = K ρj² Uj⁸ D² /(ρ∞ c∞⁵), overall intensity directivity C⁻⁵ with
+   C² = (1 − Mc cosθ)² + (α Mc)² (Ffowcs Williams), normalised so the directivity integrates to P,
+   peak frequency St = fD/Uj ≈ 0.2 at 90°, Doppler shifted by 1/C. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Roboto Condensed",Roboto,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.2vw,46px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:330px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.small{font-size:13.5px;color:var(--mute)}
+.lead{max-width:70ch;color:var(--mute);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,310px);gap:18px;align-items:stretch}
+.card{background:var(--panel);border-radius:10px;padding:14px;display:flex;flex-direction:column}
+.card h3{margin-bottom:2px}.card .fig{flex:1}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--cy);height:28px}
+.pre,.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:500 14px Roboto,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:8px 10px;min-height:40px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.read{font-size:14px;margin:6px 0 0;color:var(--mute)}.read b{color:var(--ink)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0 0}
+.kpi div{background:var(--panel);border-radius:8px;padding:8px 12px}.kpi b{display:block;font:700 22px "Roboto Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.warn{color:var(--rd);font-weight:500}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl{grid-column:1/-1}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}}
+.fgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px}
+@media(max-width:800px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:8px}
+.st{border-top:3px solid var(--cy);padding-top:10px}.st p{margin:.3em 0;font-size:15px}
+.st .eq{overflow-x:auto;padding:4px 0;font-size:15px}
+.res{margin:26px 0 10px;padding:18px;border:2px solid var(--cy);border-radius:10px;overflow-x:auto}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin:0;padding:0;list-style:none;font-size:15px}
+.keys li{padding-left:14px;border-left:3px solid var(--k)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.two ul{padding-left:1.1em;margin:.3em 0}.two li{margin:.25em 0}
+.exp{display:grid;gap:10px}.exp button{text-align:left;width:100%}
+#expOut{min-height:3.2em;margin-top:10px;padding:10px 12px;border-left:3px solid var(--am);background:var(--bg);border-radius:0 8px 8px 0}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+<h1>Jet noise: eddies that convect, and the eighth power of speed</h1>
+<p class="lead">A subsonic jet has no moving surfaces and no unsteady forces, yet it is loud: the turbulent mixing layer is a volume of quadrupoles (Lighthill). Set the jet, move the microphone, and see how speed, size and convection set the level, the direction and the pitch of the noise.</p>
+<div class="grid">
+ <div class="card"><h3>The jet</h3><p class="small" style="margin:0">Eddies form in the mixing layer and convect downstream at U<sub>c</sub> ≈ 0.65 U<sub>j</sub>. Dot: microphone at θ from the jet axis.</p>
+  <div class="fig"><canvas id="jet" aria-label="Animated jet with convecting eddies and the microphone position"></canvas></div>
+  <button id="play" aria-pressed="true" style="align-self:flex-start">Pause</button></div>
+ <div class="card"><h3>Directivity of the overall level</h3><p class="small" style="margin:0">OASPL at distance r, 40 dB range. Jet flows to the right (θ = 0°). Dashed: no convection (M<sub>c</sub> = 0), same power.</p>
+  <div class="fig"><svg id="pol" role="img" aria-label="Directivity of the overall sound pressure level"></svg></div>
+  <p class="read" id="peak"></p></div>
+ <div class="card ctl" aria-label="Controls">
+  <h3>Jet and microphone</h3>
+  <div class="pre" id="pre"><button data-p="0">Model jet</button><button data-p="1">Turbojet</button><button data-p="2">Turbofan core</button></div>
+  <label for="U"><span>Jet speed U<sub>j</sub></span><output id="oU"></output></label><input id="U" type="range" min="50" max="400" step="1">
+  <label for="D"><span>Nozzle diameter D</span><output id="oD"></output></label><input id="D" type="range" min="-1.7" max="0.4" step="0.005">
+  <label for="rr"><span>Density ratio ρ<sub>j</sub>/ρ<sub>∞</sub></span><output id="orr"></output></label><input id="rr" type="range" min="0.4" max="1.2" step="0.01">
+  <label for="th"><span>Microphone angle θ</span><output id="oth"></output></label><input id="th" type="range" min="10" max="170" step="1">
+  <label for="r"><span>Distance r</span><output id="or"></output></label><input id="r" type="range" min="0" max="3" step="0.01">
+  <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Model constants</summary>
+   <label for="kc"><span>Convection ratio U<sub>c</sub>/U<sub>j</sub></span><output id="okc"></output></label><input id="kc" type="range" min="0.5" max="0.8" step="0.01">
+   <label for="al"><span>Eddy-lifetime factor α</span><output id="oal"></output></label><input id="al" type="range" min="0" max="0.8" step="0.01">
+   <p class="small">K = 3·10⁻⁵ (Lighthill's constant, cold subsonic jets; quoted 3·10⁻⁵ to 10⁻⁴). α keeps C finite near M<sub>c</sub> cos θ = 1.</p>
+  </details>
+ </div>
+</div>
+<div class="kpi" id="kpi"></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2>Same eddies, different pitch: the spectrum moves with angle</h2>
+<p class="lead">The spectrum peaks near a Strouhal number St = fD/U<sub>j</sub> ≈ 0.2 at 90°. Downstream the eddies come towards you: the peak shifts up in frequency by 1/C and the level rises. Upstream it shifts down.</p>
+<div class="fgrid">
+ <div><h3>Spectrum at the microphone</h3><p class="small" style="margin:0">One-third-octave bands, dB re 20 µPa. Grey: the same jet heard at 90°. Schematic shape (≈ +f² below the peak, ≈ f⁻² above per Hz); its area matches the OASPL.</p>
+  <div class="fig"><svg id="spe" role="img" aria-label="One-third-octave spectrum at the microphone"></svg></div></div>
+ <div><h3>What makes a jet louder?</h3><p class="small" style="margin:0">Sound power change relative to the preset, split by factor.</p>
+  <div class="fig" style="min-height:280px"><svg id="bar" role="img" aria-label="Contribution of speed, diameter and density to the change in sound power"></svg></div>
+  <p class="read" id="barSay"></p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>From Lighthill to U⁸ in four steps</h2>
+<p class="lead">You do not need to reproduce these steps. You do need to know what each one adds and which assumption it costs.</p>
+<div class="steps">
+ <div class="st"><h3>1 · The source</h3><div class="eq">\[\frac{\partial^2\rho'}{\partial t^2}-c_0^2\nabla^2\rho'=\frac{\partial^2T_{ij}}{\partial y_i\partial y_j},\quad T_{ij}\approx\rho u_iu_j\]</div><p>For a cold, subsonic, high-Reynolds-number jet the Reynolds stress dominates Lighthill's tensor: a volume of quadrupoles.</p></div>
+ <div class="st"><h3>2 · Far-field integral</h3><div class="eq">\[p'(\mathbf x,t)\approx\frac{x_ix_j}{4\pi c_0^2|\mathbf x|^3}\int_V\frac{\partial^2T_{ij}}{\partial t^2}\Big(\mathbf y,t-\tfrac{|\mathbf x-\mathbf y|}{c_0}\Big)d\mathbf y\]</div><p>Space derivatives become time derivatives in the far field; each point is heard at its own retarded time.</p></div>
+ <div class="st"><h3>3 · Three estimates</h3><div class="eq">\[T\sim\rho_jU_j^2,\quad\frac{\partial}{\partial t}\sim\frac{U_j}{D},\quad V\sim D^3\ \Rightarrow\ p'\sim\frac{\rho_jU_j^4D}{c_0^2\,r}\]</div><p>Dimensional analysis replaces the unknown turbulence by its typical sizes.</p></div>
+ <div class="st"><h3>4 · Power and direction</h3><div class="eq">\[P_a=K\frac{\rho_j^2U_j^8D^2}{\rho_\infty c_\infty^5},\qquad I(\theta)\propto C^{-5}\]</div><p>Squaring p' and integrating over a sphere gives U⁸. Convection of the eddies adds the factor C⁻⁵ to the overall intensity.</p></div>
+</div>
+<div class="res">\[I(r,\theta)=\frac{P_a}{4\pi r^2}\,\frac{{\color{#00a6d6}C^{-5}}}{\langle C^{-5}\rangle},\qquad {\color{#00a6d6}C}=\sqrt{(1-{\color{#f0a500}M_c}\cos\theta)^2+(\alpha M_c)^2},\qquad {\color{#f0a500}M_c}=\frac{U_c}{c_\infty}\approx0.65\,\frac{U_j}{c_\infty}\]</div>
+<ul class="keys">
+ <li style="--k:#e03c31"><b>U<sub>j</sub><sup>8</sup></b>: +20 % speed gives +6.3 dB. The strongest lever of all.</li>
+ <li style="--k:#6d7f96"><b>D²</b>: the source volume. At equal thrust a bigger, slower jet is much quieter.</li>
+ <li style="--k:#00a6d6"><b>C⁻⁵</b> (overall intensity): convective amplification towards the jet axis; ⟨·⟩ is its average over the sphere, so the total power stays P<sub>a</sub>.</li>
+ <li style="--k:#f0a500"><b>f ∝ 1/C</b>: the peak frequency St ≈ 0.2 at 90° is Doppler shifted with angle.</li>
+</ul>
+<p class="small">Exponent: C⁻⁵ is the convective amplification of the overall (frequency-integrated) intensity of convected eddies (Lighthill 1952; Ffowcs Williams 1963). Other exponents, such as −3, appear in the literature for other quantities, for example the level in a fixed frequency band. This tool shows overall levels, so it uses −5.</p>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap two">
+ <div><h2>Things to try</h2>
+  <div class="exp">
+   <button data-e="0">The jet is 20 % faster: how much louder?</button>
+   <button data-e="1">Same thrust, twice the diameter: what happens?</button>
+   <button data-e="2">Where is a jet loudest, and why not on the axis?</button>
+   <button data-e="3">Why does the noise sound lower-pitched in front of the engine?</button>
+   <button data-e="4">How much of the jet power becomes sound?</button>
+  </div>
+  <div id="expOut" aria-live="polite">Pick a question; the controls will be set for you. Predict the answer before you read it.</div></div>
+ <div><h2>When can you trust it?</h2>
+  <ul>
+   <li><b>Subsonic, cold, shock-free jet</b>: mixing noise only. Supersonic jets add shock-associated noise and screech; hot jets add entropy (dipole-like) sources, so U⁸ drifts towards U⁶ at low speed.</li>
+   <li><b>One constant K</b>: the absolute level is ±3 dB; changes (speed, diameter, angle) are more reliable than levels.</li>
+   <li><b>No refraction</b>: inside about 30° of the axis real jets are quieter (cone of silence) because the shear layer bends sound away. Read the plot there with care.</li>
+   <li><b>Schematic spectrum</b>: the peak position and Doppler shift follow the theory; the shape is generic. The Jet Noise Spectrum Calculator in Practical Examples builds the spectrum from turbulence data (Gaussian correlation model).</li>
+   <li><b>Far field, free field</b>: r ≫ D, no ground reflection, no atmospheric absorption. c<sub>∞</sub> = 340 m/s, ρ<sub>∞</sub> = 1.225 kg/m³.</li>
+  </ul>
+  <p class="small">AE-NRS01x · 2.3 jet noise.</p></div>
+</div></section>
+
+<script>
+window.MathJax={tex:{inlineMath:[['\\(','\\)']]},svg:{fontCache:'global'}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const C0=340,RHO=1.225,P0=2e-5,TAU=2*Math.PI,D2R=Math.PI/180,K=3e-5;
+const PRESETS=[{U:170,D:0.05,rr:1,th:90,r:2,kc:.65,al:.5,name:'Model jet'},{U:320,D:0.6,rr:0.6,th:40,r:100,kc:.65,al:.5,name:'Turbojet'},{U:250,D:1.2,rr:0.7,th:40,r:100,kc:.65,al:.5,name:'Turbofan core'}];
+const S={...PRESETS[0]};let BASE={...PRESETS[0]};
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color;};
+const col=()=>({cy:'#00a6d6',nv:css('--nv'),am:'#f0a500',rd:'#e03c31',gr:'#6d7f96',mu:css('--mute'),ln:css('--line'),ink:css('--ink'),pn:css('--panel')});
+const dB=p=>20*Math.log10(Math.max(p,1e-12)/P0);
+const Mc=(s=S)=>s.kc*s.U/C0;
+const Cf=(th,s=S)=>Math.sqrt((1-Mc(s)*Math.cos(th))**2+(s.al*Mc(s))**2);
+function avgC5(s=S){let a=0,w=0;for(let i=0;i<180;i++){const t=(i+.5)*Math.PI/180,sw=Math.sin(t);a+=sw*Cf(t,s)**-5;w+=sw;}return a/w;}
+const power=(s=S)=>K*(s.rr*RHO)**2*s.U**8*s.D**2/(RHO*C0**5);
+function prms(th,s=S,conv=true){const I=power(s)/(4*Math.PI*s.r**2)*(conv?Cf(th,s)**-5/avgC5(s):1);return Math.sqrt(I*RHO*C0);}
+const fpk=(th,s=S)=>0.2*s.U/s.D/Cf(th,s);
+/* schematic 1/3-octave band shape: per-Hz spectrum ~ x²/(1+x²)² ; band energy ~ x·that */
+const shape=x=>x*x*x/(1+x*x)**2;
+
+/* ---------- jet animation ---------- */
+const cv=$('jet'),cx=cv.getContext('2d');let playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,t0=0,last=0;
+const eddies=Array.from({length:26},(_,i)=>({x:Math.random(),side:i%2?1:-1,ph:Math.random()*TAU}));
+function draw(t){
+  const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  if(r.width){if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  cx.setTransform(dpr,0,0,dpr,0,0);const W=r.width,H=r.height,c=col();cx.clearRect(0,0,W,H);
+  if(playing)t0+=Math.min(50,t-last)/1000;
+  const X0=W*.14,Y0=H*.62,h=Math.max(10,Math.min(26,H*.06)),L=W-X0-8;
+  cx.fillStyle=c.gr;cx.fillRect(4,Y0-h-6,X0-4,6);cx.fillRect(4,Y0+h,X0-4,6);
+  // mixing layer cone
+  cx.fillStyle=c.cy;cx.globalAlpha=.10;cx.beginPath();cx.moveTo(X0,Y0-h);cx.lineTo(W,Y0-h-L*.18);cx.lineTo(W,Y0+h+L*.18);cx.lineTo(X0,Y0+h);cx.fill();cx.globalAlpha=1;
+  // potential core
+  cx.fillStyle=c.cy;cx.globalAlpha=.22;cx.beginPath();cx.moveTo(X0,Y0-h);cx.lineTo(X0+L*.45,Y0);cx.lineTo(X0,Y0+h);cx.fill();cx.globalAlpha=1;
+  const sp=.05+.25*S.U/400;
+  for(const e of eddies){const x=(e.x+t0*sp*S.kc)%1,px=X0+x*L,spread=h+x*L*.16,py=Y0+e.side*(h*.5+x*L*.09),rad=3+x*16;
+    cx.strokeStyle=c.cy;cx.lineWidth=2;cx.globalAlpha=Math.min(1,.3+x);cx.beginPath();
+    for(let a=0;a<4.5*Math.PI;a+=.25){const q=rad*a/(4.5*Math.PI),ang=e.side*a+e.ph;cx.lineTo(px+q*Math.cos(ang),py+q*Math.sin(ang));}cx.stroke();cx.globalAlpha=1;}
+  cx.fillStyle=c.mu;cx.font='13px Roboto';cx.fillText('U_j →',8,Y0-h-12);cx.fillText('jet axis, θ = 0°',W-110,Y0+4+h+L*.18>H-4?H-6:Y0+h+L*.18+16);
+  // mic
+  const th=S.th*D2R,Rm=Math.min(W*.5,H*.55),mx=X0+L*.3+Rm*Math.cos(th),my=Y0-Rm*Math.sin(th);
+  cx.setLineDash([5,5]);cx.strokeStyle=c.ink;cx.lineWidth=1;cx.beginPath();cx.moveTo(X0+L*.3,Y0);cx.lineTo(mx,my);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle=c.ink;cx.beginPath();cx.arc(mx,my,6,0,TAU);cx.fill();cx.fillText('mic',mx+(mx>W-40?-30:9),my-8);}
+  last=t;requestAnimationFrame(draw);}
+$('play').onclick=()=>{playing=!playing;$('play').setAttribute('aria-pressed',playing);$('play').textContent=playing?'Pause':'Play';};
+$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-pressed',playing);
+
+/* ---------- directivity ---------- */
+const pol=$('pol');
+function drawPol(){const W=pol.clientWidth,H=pol.clientHeight;if(!W)return;const c=col(),R=Math.min(W/2-24,H-40),X=W/2,Y=H-22;
+  const ths=[];for(let a=0;a<=180;a+=1.5)ths.push(a*D2R);
+  const Lc=ths.map(t=>dB(prms(t))),L0=ths.map(t=>dB(prms(t,S,false)));
+  const Lmax=Math.max(...Lc),rad=L=>R*Math.max(0,(L-Lmax+40)/40);
+  let g='',lab='';[0,10,20,30].forEach(k=>{g+=`<path d="M${X-R*(40-k)/40},${Y}A${R*(40-k)/40},${R*(40-k)/40} 0 0 1 ${X+R*(40-k)/40},${Y}" fill="none" stroke="${c.ln}"/>`;lab+=`<text x="${X+4}" y="${Y-R*(40-k)/40+13}" font-size="12" fill="${c.mu}" stroke="${c.pn}" stroke-width="3" paint-order="stroke">${k?'−'+k:Lmax.toFixed(0)} dB</text>`;});
+  [30,60,90,120,150].forEach(a=>{const t=a*D2R;g+=`<line x1="${X}" y1="${Y}" x2="${X+R*Math.cos(t)}" y2="${Y-R*Math.sin(t)}" stroke="${c.ln}"/><text x="${X+(R+12)*Math.cos(t)}" y="${Y-(R+12)*Math.sin(t)+4}" font-size="12" text-anchor="middle" fill="${c.mu}">${a}°</text>`;});
+  g+=`<line x1="${X-R-6}" y1="${Y}" x2="${X+R+6}" y2="${Y}" stroke="${c.mu}"/><text x="${X+R}" y="${Y+16}" font-size="12" text-anchor="end" fill="${c.mu}">jet →</text>`;
+  const path=a=>a.map((L,k)=>(k?'L':'M')+(X+rad(L)*Math.cos(ths[k])).toFixed(1)+','+(Y-rad(L)*Math.sin(ths[k])).toFixed(1)).join('');
+  g+=`<path d="${path(L0)}" fill="none" stroke="${c.gr}" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  g+=`<path d="${path(Lc)}L${X},${Y}Z" fill="${c.cy}" fill-opacity=".1" stroke="${c.cy}" stroke-width="2.4"/>`;
+  const t=S.th*D2R,rm=rad(dB(prms(t)));g+=`<circle cx="${X+rm*Math.cos(t)}" cy="${Y-rm*Math.sin(t)}" r="6" fill="${c.ink}"/>`;
+  // cone of silence shading
+  g+=`<path d="M${X},${Y}L${X+R},${Y}A${R},${R} 0 0 0 ${X+R*Math.cos(30*D2R)},${Y-R*Math.sin(30*D2R)}Z" fill="${c.gr}" fill-opacity=".12"/>`;
+  pol.innerHTML=g+lab;const i0=ths.findIndex(t=>t>=10*D2R),sub=Lc.slice(i0),i=i0+sub.indexOf(Math.max(...sub));
+  $('peak').innerHTML=`Loudest (θ ≥ 10°): <b>${(ths[i]/D2R).toFixed(0)}°</b> · at your θ = ${S.th}°: <b>${dB(prms(t)).toFixed(1)} dB</b> · gain over the no-convection case: <b>${(dB(prms(t))-dB(prms(t,S,false))).toFixed(1)} dB</b>. Shaded: cone of silence (refraction, not modelled).`;}
+
+/* ---------- spectrum ---------- */
+const spe=$('spe');const BANDS=[];for(let n=-10;n<=13;n++)BANDS.push(1000*2**(n/3));
+function bandLevels(th,s=S){const fp=fpk(th,s),e=BANDS.map(f=>shape(Math.sqrt(3)*f/fp)),tot=e.reduce((a,b)=>a+b,0),Ltot=dB(prms(th,s));return e.map(v=>Ltot+10*Math.log10(v/tot));}
+function drawSpe(){const W=spe.clientWidth,H=spe.clientHeight;if(!W)return;const c=col(),th=S.th*D2R,a=bandLevels(th),b=bandLevels(Math.PI/2);
+  const hi=Math.ceil((Math.max(...a,...b)+3)/10)*10,lo=hi-50,l=40,bt=H-30,t=8,bw=(W-l-8)/BANDS.length,y=L=>bt-(Math.max(lo,Math.min(hi,L))-lo)/(hi-lo)*(bt-t);let g='';
+  for(let L=lo;L<=hi;L+=10)g+=`<line x1="${l}" x2="${W-8}" y1="${y(L)}" y2="${y(L)}" stroke="${c.ln}"/><text x="${l-6}" y="${y(L)+4}" font-size="12" text-anchor="end" fill="${c.mu}">${L}</text>`;
+  BANDS.forEach((f,i)=>{const x0=l+i*bw;g+=`<rect x="${x0+bw*.12}" y="${y(a[i])}" width="${bw*.76}" height="${bt-y(a[i])}" fill="${c.cy}"/>`;
+    if(i%3===1)g+=`<text x="${x0+bw/2}" y="${H-12}" font-size="12" text-anchor="middle" fill="${c.mu}">${f<1000?Math.round(f):(f/1000).toFixed(f<1e4?1:0)+'k'}</text>`;});
+  g+=`<path d="${b.map((L,i)=>(i?'L':'M')+(l+i*bw+bw/2).toFixed(1)+','+y(L).toFixed(1)).join('')}" fill="none" stroke="${c.gr}" stroke-width="2"/>`;
+  const fp=fpk(th),fx=l+bw*(Math.log2(fp/BANDS[0])*3)+bw/2;if(fx>l&&fx<W)g+=`<line x1="${fx}" x2="${fx}" y1="${t}" y2="${bt}" stroke="${c.am}" stroke-dasharray="4 4"/><text x="${fx+4}" y="${t+12}" font-size="12" fill="${c.am}">peak ${fp<1000?fp.toFixed(0)+' Hz':(fp/1000).toFixed(1)+' kHz'}</text>`;
+  g+=`<text x="${W-8}" y="${H-1}" font-size="12" text-anchor="end" fill="${c.mu}">Hz</text>`;spe.innerHTML=g;}
+
+/* ---------- change bars ---------- */
+const bar=$('bar');
+function drawBar(){const W=bar.clientWidth,H=bar.clientHeight;if(!W)return;const c=col(),B=BASE;
+  const parts=[['speed U⁸',80*Math.log10(S.U/B.U),c.rd],['diameter D²',20*Math.log10(S.D/B.D),c.gr],['density ρj²',20*Math.log10(S.rr/B.rr),c.am]];const tot=parts.reduce((a,p)=>a+p[1],0);parts.push(['total',tot,c.cy]);
+  const m=Math.max(10,...parts.map(p=>Math.abs(p[1])))*1.1,l=100,r=W-46,x0=l+(r-l)/2,sc=(r-l)/2/m,rh=Math.min(44,(H-20)/4);let g=`<line x1="${x0}" x2="${x0}" y1="4" y2="${4+rh*4}" stroke="${c.mu}"/>`;
+  parts.forEach(([n,v,cl],i)=>{const y=8+i*rh,w=Math.abs(v)*sc;g+=`<text x="0" y="${y+rh*.45}" font-size="13" fill="${c.ink}">${n}</text><rect x="${v<0?x0-w:x0}" y="${y}" width="${w}" height="${rh*.6}" fill="${cl}"/><text x="${v<0?x0-w-4:x0+w+4}" y="${y+rh*.45}" font-size="13" text-anchor="${v<0?'end':'start'}" fill="${c.ink}">${v>=0?'+':'−'}${Math.abs(v).toFixed(1)} dB</text>`;});
+  bar.innerHTML=g;const thr=(S.rr*S.U**2*S.D**2)/(B.rr*B.U**2*B.D**2);
+  $('barSay').innerHTML=`Relative to <b>${B.name||'the preset'}</b>. Thrust (∝ ρ<sub>j</sub>U<sub>j</sub>²D²) is now <b>${(thr*100).toFixed(0)} %</b> of the preset.`;}
+
+function drawKpi(){const P=power(),Pm=.5*S.rr*RHO*S.U**3*Math.PI*S.D**2/4,M=S.U/C0;
+  $('kpi').innerHTML=`<div><span>Jet Mach M<sub>j</sub> / convective M<sub>c</sub></span><b>${M.toFixed(2)} / ${Mc().toFixed(2)}</b></div><div><span>Sound power level</span><b>${(10*Math.log10(P/1e-12)).toFixed(1)} dB</b><span>re 1 pW · ${P<1?P.toPrecision(2):P.toFixed(P<100?1:0)} W</span></div><div><span>Acoustic efficiency P<sub>a</sub>/P<sub>jet</sub></span><b>${(P/Pm).toExponential(1)}</b></div><div><span>OASPL at the mic</span><b>${dB(prms(S.th*D2R)).toFixed(1)} dB</b></div><div><span>Peak frequency here</span><b>${fpk(S.th*D2R).toFixed(0)} Hz</b><span>${(0.2*S.U/S.D).toFixed(0)} Hz at 90°</span></div>`+(M>0.9?`<div class="warn" style="grid-column:1/-1">M<sub>j</sub> close to 1: shock-associated noise and screech are not in this model.</div>`:'');}
+
+/* ---------- controls ---------- */
+const fmt={U:v=>v.toFixed(0)+` m/s · M ${(v/C0).toFixed(2)}`,D:v=>v<1?(v*1000).toFixed(0)+' mm':v.toFixed(2)+' m',rr:v=>v.toFixed(2)+(v<.95?' (hot)':v>1.05?' (cold, dense)':' (cold)'),th:v=>v+'°',r:v=>v<10?v.toFixed(1)+' m':v.toFixed(0)+' m',kc:v=>v.toFixed(2),al:v=>v.toFixed(2)};
+const keys=['U','D','rr','th','r','kc','al'],lg=k=>k==='D'||k==='r';
+function sync(){keys.forEach(k=>{$(k).value=lg(k)?Math.log10(S[k]):S[k];$('o'+k).textContent=fmt[k](S[k]);});
+  document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',PRESETS[+b.dataset.p].name===S.name));
+  requestAnimationFrame(()=>{drawPol();drawSpe();drawBar();drawKpi();});}
+keys.forEach(k=>$(k).addEventListener('input',e=>{const v=+e.target.value;S[k]=lg(k)?+(10**v).toPrecision(3):v;S.name='';sync();}));
+$('pre').addEventListener('click',e=>{const p=e.target.dataset.p;if(p!=null){Object.assign(S,PRESETS[+p]);BASE={...PRESETS[+p]};sync();}});
+
+/* ---------- guided questions ---------- */
+const EXP=[
+ ()=>{Object.assign(S,PRESETS[0]);BASE={...PRESETS[0]};S.U=Math.round(PRESETS[0].U*1.2);sync();
+  return `U<sub>j</sub> from ${PRESETS[0].U} to ${S.U} m/s: the sound power rises by 80 log₁₀(1.2) = <b>+6.3 dB</b> (see the bar chart). Four times the U² you might guess from kinetic energy. The convective factor also grows with speed, so downstream the gain is even larger than 6.3 dB.`;},
+ ()=>{Object.assign(S,PRESETS[1]);BASE={...PRESETS[1]};S.D=+(PRESETS[1].D*2).toPrecision(3);S.U=PRESETS[1].U/2;sync();
+  return `Thrust ∝ ρ<sub>j</sub>U<sub>j</sub>²D², so doubling D at equal thrust halves U<sub>j</sub>. Sound power: +6 dB from D² but −24 dB from U⁸: <b>−18 dB</b> in total, the ">15 dB per doubling of the diameter" of the video. This is the whole case for high-bypass turbofans.`;},
+ ()=>{Object.assign(S,PRESETS[1]);BASE={...PRESETS[1]};let best=0,bl=-1e9;for(let a=10;a<=170;a++){const L=dB(prms(a*D2R));if(L>bl){bl=L;best=a;}}S.th=best;sync();const g=dB(prms(best*D2R))-dB(prms(Math.PI/2));
+  return `With convection only, the loudest direction is <b>θ = ${best}°</b>, <b>${g.toFixed(1)} dB</b> above the sideline (90°): the eddies move towards the downstream observer. Real jets peak at about 30–40° and are quieter close to the axis, because the mixing layer refracts sound away from it (cone of silence, shaded). The model has no refraction, so do not trust it below ~30°.`;},
+ ()=>{Object.assign(S,PRESETS[1]);BASE={...PRESETS[1]};S.th=150;sync();const a=fpk(150*D2R),b=fpk(40*D2R);
+  return `At θ = 150° (in front of the engine) the peak is at <b>${a.toFixed(0)} Hz</b>, at θ = 40° (behind) at <b>${b.toFixed(0)} Hz</b>. The same eddies are heard Doppler shifted by 1/C: approaching (downstream) means higher pitch and more level, receding (upstream) lower and quieter. Compare the bars with the grey 90° line.`;},
+ ()=>{Object.assign(S,PRESETS[0]);BASE={...PRESETS[0]};sync();const P=power(),Pm=.5*S.rr*RHO*S.U**3*Math.PI*S.D**2/4;
+  return `Of the ${Pm.toFixed(0)} W of kinetic power in this model jet, only <b>${P.toPrecision(2)} W</b> becomes sound: an efficiency of <b>${(P/Pm).toExponential(1)}</b>. Efficiency grows like M<sub>j</sub><sup>5</sup>, so fast jets are not only more powerful but also far better radiators. Even so, a tiny fraction of a large power is a very loud noise.`;}
+];
+document.querySelector('.exp').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)$('expOut').innerHTML=EXP[+b.dataset.e]();});
+
+const ro=new ResizeObserver(()=>{drawPol();drawSpe();drawBar();});[pol,spe,bar].forEach(el=>ro.observe(el));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',sync);
+new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+sync();requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
