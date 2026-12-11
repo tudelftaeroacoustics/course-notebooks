@@ -77,7 +77,7 @@ input[type="range"] {
 <body>
 <div class="container">
 <h1>Jet Noise Spectrum Calculator</h1>
-<div class="subtitle">Turbulent Mixing Noise - k-ε Model</div>
+<div class="subtitle">Turbulent mixing noise of a cold subsonic jet, 90° to the jet axis: Gaussian source model with turbulence scales from k and ε</div>
 
 <div id="chartContainer1">
 <canvas id="spectrumChart"></canvas>
@@ -89,50 +89,48 @@ input[type="range"] {
 
 <!-- Sliders -->
 <div class="slider-group">
-    <div class="slider-label">
-        <span>Jet Diameter D [m]</span>
-        <span class="slider-value" id="valD">0.50</span>
-    </div>
+    <div class="slider-label"><span>Jet diameter D [m]</span><span class="slider-value" id="valD">0.50</span></div>
     <input type="range" id="sliderD" min="0.1" max="2.0" step="0.05" value="0.5">
 </div>
-
 <div class="slider-group">
-    <div class="slider-label">
-        <span>Jet Mach Number M</span>
-        <span class="slider-value" id="valM">0.80</span>
-    </div>
-    <input type="range" id="sliderM" min="0.3" max="2.0" step="0.05" value="0.8">
+    <div class="slider-label"><span>Jet Mach number M<sub>j</sub> = U<sub>j</sub>/c<sub>∞</sub> (subsonic only)</span><span class="slider-value" id="valM">0.80</span></div>
+    <input type="range" id="sliderM" min="0.3" max="1.0" step="0.05" value="0.8">
 </div>
-
 <div class="slider-group">
-    <div class="slider-label">
-        <span>Observer Distance x [m]</span>
-        <span class="slider-value" id="valX">10.0</span>
-    </div>
+    <div class="slider-label"><span>Observer distance x [m]</span><span class="slider-value" id="valX">10.0</span></div>
     <input type="range" id="sliderX" min="1" max="50" step="1" value="10">
 </div>
-
 <div class="slider-group">
-    <div class="slider-label">
-        <span>Correlation Magnitude A</span>
-        <span class="slider-value" id="valA">1.00</span>
-    </div>
+    <div class="slider-label"><span>Turbulence intensity u<sub>0</sub>/U<sub>j</sub></span><span class="slider-value" id="valTI">0.15</span></div>
+    <input type="range" id="sliderTI" min="0.05" max="0.25" step="0.01" value="0.15">
+</div>
+<div class="slider-group">
+    <div class="slider-label"><span>Turbulence length scale l<sub>0</sub>/D</span><span class="slider-value" id="valL">0.50</span></div>
+    <input type="range" id="sliderL" min="0.1" max="2.0" step="0.05" value="0.5">
+</div>
+<div class="slider-group">
+    <div class="slider-label"><span>Correlation magnitude A</span><span class="slider-value" id="valA">1.00</span></div>
     <input type="range" id="sliderA" min="0.1" max="3.0" step="0.1" value="1.0">
 </div>
 
 <div class="info-box">
-    <h3>Calculated Parameters</h3>
+    <h3>Calculated parameters</h3>
     <div class="params-grid">
-        <div><strong>u₀:</strong> <span id="u0Value">-</span> m/s</div>
-        <div><strong>τ₀:</strong> <span id="tau0Value">-</span> s</div>
-        <div><strong>ω₀:</strong> <span id="omega0Value">-</span> rad/s</div>
-        <div><strong>l₀:</strong> <span id="l0Value">-</span> m</div>
-        <div><strong>ρ₀:</strong> 1.225 kg/m³</div>
-        <div><strong>c∞:</strong> 343 m/s</div>
+        <div><strong>U<sub>j</sub>:</strong> <span id="ujValue">-</span> m/s</div>
+        <div><strong>OASPL:</strong> <span id="oaValue">-</span> dB</div>
+        <div><strong>k:</strong> <span id="kValue">-</span> m²/s²</div>
+        <div><strong>ε:</strong> <span id="epsValue">-</span> m²/s³</div>
+        <div><strong>u₀ = √(2k/3):</strong> <span id="u0Value">-</span> m/s</div>
+        <div><strong>l₀ = c<sub>l</sub>k<sup>3/2</sup>/ε:</strong> <span id="l0Value">-</span> m</div>
+        <div><strong>τ₀ = c<sub>τ</sub>k/ε:</strong> <span id="tau0Value">-</span> s</div>
+        <div><strong>ω₀ = 2π/τ₀:</strong> <span id="omega0Value">-</span> rad/s</div>
+        <div><strong>Spectral peak:</strong> <span id="peakValue">-</span></div>
     </div>
     <p style="margin-top:10px; font-size:12px; color:#666;">
-        <strong>Formula:</strong> S(x,ω) = A² / (32πρ∞c∞²x²) ∫ ρ₀²u₀⁴l₀³ω₀³ (ω/ω₀)⁴ exp(-ω²/4ω₀²) dy₁<br>
-        <strong>Note:</strong> k and ε automatically estimated from jet conditions
+        <strong>Formula:</strong> S(x,ω) = A² / (32πρ<sub>∞</sub>c<sub>∞</sub>⁵x²) ∫ ρ₀²u₀⁴l₀³ω₀³ (ω/ω₀)⁴ exp(−ω²/4ω₀²) dy₁. With ρ<sub>∞</sub>c<sub>∞</sub>⁵ in the denominator, S is a spectral density of <em>intensity</em>; the pressure spectrum is ρ<sub>∞</sub>c<sub>∞</sub>·S per rad/s, and 2π times that per Hz.<br>
+        <strong>Assumptions:</strong> cold jet (ρ₀ = ρ<sub>∞</sub> = 1.225 kg/m³, c<sub>∞</sub> = 343 m/s); one source region of volume D³ with uniform turbulence; c<sub>l</sub> = 0.256 and c<sub>τ</sub> = 0.30 (Tam &amp; Auriault, 1999).<br>
+        <strong>Levels:</strong> A is an empirical constant that is calibrated against measured jets, so read the absolute level as indicative. The trends are robust: OASPL grows with U<sub>j</sub><sup>8</sup> (+24 dB when U<sub>j</sub> doubles), with D<sup>2</sup> and falls 6 dB per doubling of x.<br>
+        <strong>Compare:</strong> measured spectra of cold jets at 90° peak near St ≈ 0.2–0.3. A single source region with one time scale peaks higher; real predictions integrate k and ε from a RANS solution over the whole jet, where the eddies downstream are larger and slower.
     </p>
 </div>
 
@@ -140,255 +138,94 @@ input[type="range"] {
 
 <script>
 // Fixed constants
-const rho_inf = 1.225;
-const c_inf = 343.0;
-const c_tau = 0.15;
+const rho_inf = 1.225, c_inf = 343.0;
+const c_tau = 0.30, c_l = 0.256;     // Tam & Auriault (1999)
+const p_ref = 20e-6;
 
-// Generate frequency array
 function logspace(start, stop, n) {
-    const ls = Math.log10(start);
-    const le = Math.log10(stop);
-    return Array.from({length: n}, (_, i) =>
-        Math.pow(10, ls + (le - ls) * i / (n - 1))
-    );
+    const ls = Math.log10(start), le = Math.log10(stop);
+    return Array.from({length: n}, (_, i) => Math.pow(10, ls + (le - ls) * i / (n - 1)));
 }
+const frequencies = logspace(10, 20000, 300);
+// 1/3-octave band centre frequencies (base 10), 12.5 Hz to 20 kHz
+const bands = Array.from({length: 33}, (_, i) => Math.pow(10, (11 + i) / 10));
 
-const frequencies = logspace(10, 10000, 200);
-
-// Calculate Strouhal number
-function calculateStrouhal(frequencies, D, M) {
+function calculateSpectrum(D, M, x, A, TI, lD) {
     const U = M * c_inf;
-    return frequencies.map(f => (f * D) / U);
-}
-
-// Estimate turbulence parameters from jet conditions
-function estimateTurbulenceParams(D, M) {
-    const U = M * c_inf;
-    const turbulence_intensity = 0.02 + 0.01 * M;
-    const k = 1.5 * Math.pow(turbulence_intensity * U, 2);
-    const L = 0.1 * D;
-    const epsilon = Math.pow(k, 1.5) / L;
-    return { k, epsilon };
-}
-
-// Calculate turbulence parameters
-function calculateTurbulenceParams(k, epsilon) {
-    const u0 = Math.sqrt(2 * k / 3);
+    const u0 = TI * U;
+    const k = 1.5 * u0 * u0;                     // u0 = sqrt(2k/3)
+    const l0 = lD * D;
+    const epsilon = c_l * Math.pow(k, 1.5) / l0;  // from l0 = c_l k^1.5 / eps
     const tau0 = c_tau * k / epsilon;
     const omega0 = 2 * Math.PI / tau0;
-    const l0 = 1.5 * Math.pow(k, 1.5) / epsilon;
-    return { u0, tau0, omega0, l0 };
-}
+    const rho0 = rho_inf, V = Math.pow(D, 3);
 
-// Calculate jet noise spectrum
-function calculateSpectrum(D, M, x, A) {
-    const turbParams = estimateTurbulenceParams(D, M);
-    const k = turbParams.k;
-    const epsilon = turbParams.epsilon;
-    
-    const params = calculateTurbulenceParams(k, epsilon);
-    const { u0, tau0, omega0, l0 } = params;
-    
-    const rho0 = rho_inf;
-    const V_source = Math.pow(D, 3);
-    
-    const spectrum = [];
-    
-    for (let i = 0; i < frequencies.length; i++) {
-        const f = frequencies[i];
-        const omega = 2 * Math.PI * f;
-        
-        const prefactor = (A * A) / (32 * Math.PI * rho_inf * c_inf * c_inf * x * x);
-        const source_term = rho0 * rho0 * Math.pow(u0, 4) * Math.pow(l0, 3) * Math.pow(omega0, 3);
-        const freq_term = Math.pow(omega / omega0, 4) * Math.exp(-omega * omega / (4 * omega0 * omega0));
-        const S_omega = prefactor * source_term * freq_term * V_source;
-        
-        spectrum.push(S_omega);
-    }
-    
-    return { spectrum, params, k, epsilon };
-}
+    const pre = A * A / (32 * Math.PI * rho_inf * Math.pow(c_inf, 5) * x * x);
+    const src = rho0 * rho0 * Math.pow(u0, 4) * Math.pow(l0, 3) * Math.pow(omega0, 3) * V;
+    // Pressure PSD per Hz: G(f) = 2*pi * rho_inf * c_inf * S(omega)
+    const G = f => { const w = 2 * Math.PI * f;
+        return 2 * Math.PI * rho_inf * c_inf * pre * src * Math.pow(w / omega0, 4) * Math.exp(-w * w / (4 * omega0 * omega0)); };
 
-// Convert spectrum to SPL
-function spectrumToSPL(spectrum, frequencies) {
-    const p_ref = 20e-6;
-    const SPL = [];
-    
-    for (let i = 0; i < spectrum.length; i++) {
-        const df = i < frequencies.length - 1 ? 
-                   frequencies[i + 1] - frequencies[i] : 
-                   frequencies[i] - frequencies[i - 1];
-        const p2 = spectrum[i] * df;
-        
-        if (p2 > 0) {
-            SPL.push(10 * Math.log10(p2 / (p_ref * p_ref)));
-        } else {
-            SPL.push(-100);
-        }
-    }
-    
-    return SPL;
-}
-
-// Convert spectrum to log scale
-function spectrumToLog(spectrum) {
-    const ref = 1.0;
-    return spectrum.map(S => {
-        if (S > 0) {
-            return 10 * Math.log10(S / ref);
-        } else {
-            return -100;
-        }
+    const psd = frequencies.map(G);
+    // 1/3-octave band levels: integrate G over each band (trapezoid, 20 sub-steps)
+    const bandSPL = bands.map(fc => {
+        const f1 = fc / Math.pow(10, 0.05), f2 = fc * Math.pow(10, 0.05), n = 20; let s = 0;
+        for (let i = 0; i <= n; i++) { const f = f1 + (f2 - f1) * i / n; s += (i === 0 || i === n ? 0.5 : 1) * G(f); }
+        const p2 = s * (f2 - f1) / n;
+        return 10 * Math.log10(Math.max(p2, 1e-30) / (p_ref * p_ref));
     });
+    // OASPL from the analytic integral: int_0^inf (w/w0)^4 exp(-w^2/4w0^2) dw = 12*sqrt(pi)*w0
+    const p2all = rho_inf * c_inf * pre * src * 12 * Math.sqrt(Math.PI) * omega0;
+    const fpeak = 2 * Math.SQRT2 * omega0 / (2 * Math.PI);  // maximum of (w/w0)^4 exp(-w^2/4w0^2)
+    return { U, k, epsilon, u0, l0, tau0, omega0, psd, bandSPL, oaspl: 10 * Math.log10(p2all / (p_ref * p_ref)), fpeak, St: fpeak * D / U };
 }
 
-// Initial calculation
-const initialResult = calculateSpectrum(0.5, 0.8, 10, 1.0);
-const initialSPL = spectrumToSPL(initialResult.spectrum, frequencies);
-const initialLogSpectrum = spectrumToLog(initialResult.spectrum);
-const initialStrouhal = calculateStrouhal(frequencies, 0.5, 0.8);
-
-// Update display
-function updateDisplay(params, k, epsilon) {
-    document.getElementById('u0Value').textContent = params.u0.toFixed(2);
-    document.getElementById('tau0Value').textContent = params.tau0.toExponential(3);
-    document.getElementById('omega0Value').textContent = params.omega0.toFixed(1);
-    document.getElementById('l0Value').textContent = params.l0.toFixed(4);
-    
-    const paramsGrid = document.querySelector('.params-grid');
-    if (!document.getElementById('kValue')) {
-        const kDiv = document.createElement('div');
-        kDiv.innerHTML = '<strong>k:</strong> <span id="kValue">-</span> m²/s²';
-        paramsGrid.appendChild(kDiv);
-    }
-    if (!document.getElementById('epsValue')) {
-        const epsDiv = document.createElement('div');
-        epsDiv.innerHTML = '<strong>ε:</strong> <span id="epsValue">-</span> m²/s³';
-        paramsGrid.appendChild(epsDiv);
-    }
-    
-    document.getElementById('kValue').textContent = k.toFixed(2);
-    document.getElementById('epsValue').textContent = epsilon.toFixed(2);
-}
-
-updateDisplay(initialResult.params, initialResult.k, initialResult.epsilon);
-
-// Chart setup - Spectrum
 const ctx1 = document.getElementById('spectrumChart').getContext('2d');
-
 const spectrumChart = new Chart(ctx1, {
     type: 'line',
-    data: {
-        labels: initialStrouhal,
-        datasets: [{
-            label: '10·log₁₀(S) [dB re 1 Pa²/Hz]',
-            data: initialLogSpectrum,
-            borderColor: '#cc5500',
-            backgroundColor: '#cc5500',
-            borderWidth: 2,
-            pointRadius: 0,
-            tension: 0.1
-        }]
-    },
-    options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-            x: {
-                type: 'logarithmic',
-                title: { display: true, text: 'Strouhal Number St = fD/U', font: { size: 14 } },
-                min: 0.01,
-                max: 100
-            },
-            y: {
-                title: { display: true, text: '10·log₁₀(S) [dB re 1 Pa²/Hz]', font: { size: 14 } }
-            }
-        },
-        plugins: {
-            legend: { display: true, position: 'top' },
-            title: {
-                display: true,
-                text: 'Pressure Spectral Density (Log Scale)',
-                font: { size: 16, weight: 'bold' }
-            }
-        }
-    }
+    data: { datasets: [{ label: 'Pressure PSD [dB re (20 μPa)²/Hz]', data: [], borderColor: '#cc5500', backgroundColor: '#cc5500', borderWidth: 2, pointRadius: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, parsing: false, animation: false,
+        scales: { x: { type: 'logarithmic', min: 0.01, max: 100, title: { display: true, text: 'Strouhal number St = fD/U_j', font: { size: 14 } },
+                       ticks: { callback: v => [0.01, 0.1, 1, 10, 100].includes(+v.toPrecision(1)) ? String(+v.toPrecision(1)) : '' } },
+                  y: { title: { display: true, text: 'PSD [dB re (20 μPa)²/Hz]', font: { size: 14 } } } },
+        plugins: { legend: { display: true, position: 'top' }, title: { display: true, text: 'Pressure spectral density (10 Hz to 20 kHz)', font: { size: 16, weight: 'bold' } } } }
 });
-
-// Chart setup - SPL
 const ctx2 = document.getElementById('splChart').getContext('2d');
-
 const splChart = new Chart(ctx2, {
-    type: 'line',
-    data: {
-        labels: initialStrouhal,
-        datasets: [{
-            label: 'SPL [dB re 20 μPa]',
-            data: initialSPL,
-            borderColor: '#0066cc',
-            backgroundColor: '#0066cc',
-            borderWidth: 2,
-            pointRadius: 0,
-            tension: 0.1
-        }]
-    },
-    options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-            x: {
-                type: 'logarithmic',
-                title: { display: true, text: 'Strouhal Number St = fD/U', font: { size: 14 } },
-                min: 0.01,
-                max: 100
-            },
-            y: {
-                title: { display: true, text: 'SPL [dB re 20 μPa]', font: { size: 14 } }
-            }
-        },
-        plugins: {
-            legend: { display: true, position: 'top' },
-            title: {
-                display: true,
-                text: 'Sound Pressure Level',
-                font: { size: 16, weight: 'bold' }
-            }
-        }
-    }
+    type: 'bar',
+    data: { labels: bands.map(f => f < 1000 ? f.toFixed(0) : (f / 1000).toFixed(1) + 'k'), datasets: [{ label: '1/3-octave band SPL [dB re 20 μPa]', data: [], backgroundColor: '#0066cc' }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false,
+        scales: { x: { title: { display: true, text: '1/3-octave band centre frequency [Hz]', font: { size: 14 } } },
+                  y: { title: { display: true, text: 'SPL [dB re 20 μPa]', font: { size: 14 } } } },
+        plugins: { legend: { display: true, position: 'top' }, title: { display: true, text: 'Sound pressure level in 1/3-octave bands', font: { size: 16, weight: 'bold' } } } }
 });
 
-// Update function
 function updatePlot() {
-    const D = parseFloat(sliderD.value);
-    const M = parseFloat(sliderM.value);
-    const x = parseFloat(sliderX.value);
-    const A = parseFloat(sliderA.value);
-    
-    valD.textContent = D.toFixed(2);
-    valM.textContent = M.toFixed(2);
-    valX.textContent = x.toFixed(1);
-    valA.textContent = A.toFixed(2);
-    
-    const result = calculateSpectrum(D, M, x, A);
-    const SPL = spectrumToSPL(result.spectrum, frequencies);
-    const logSpectrum = spectrumToLog(result.spectrum);
-    const strouhal = calculateStrouhal(frequencies, D, M);
-    
-    updateDisplay(result.params, result.k, result.epsilon);
-    
-    spectrumChart.data.labels = strouhal;
-    spectrumChart.data.datasets[0].data = logSpectrum;
-    spectrumChart.update('none');
-    
-    splChart.data.labels = strouhal;
-    splChart.data.datasets[0].data = SPL;
-    splChart.update('none');
+    const D = +sliderD.value, M = +sliderM.value, x = +sliderX.value, A = +sliderA.value, TI = +sliderTI.value, lD = +sliderL.value;
+    valD.textContent = D.toFixed(2); valM.textContent = M.toFixed(2); valX.textContent = x.toFixed(1);
+    valA.textContent = A.toFixed(2); valTI.textContent = TI.toFixed(2); valL.textContent = lD.toFixed(2);
+    const r = calculateSpectrum(D, M, x, A, TI, lD);
+    ujValue.textContent = r.U.toFixed(0);
+    oaValue.textContent = r.oaspl.toFixed(1);
+    kValue.textContent = r.k.toFixed(0);
+    epsValue.textContent = r.epsilon.toExponential(2);
+    u0Value.textContent = r.u0.toFixed(1);
+    l0Value.textContent = r.l0.toFixed(3);
+    tau0Value.textContent = r.tau0.toExponential(2);
+    omega0Value.textContent = r.omega0.toFixed(0);
+    peakValue.textContent = `${r.fpeak.toFixed(0)} Hz, St = ${r.St.toFixed(2)}`;
+    spectrumChart.data.datasets[0].data = frequencies.map((f, i) => ({ x: f * D / r.U, y: 10 * Math.log10(Math.max(r.psd[i], 1e-30) / (p_ref * p_ref)) }));
+    splChart.data.datasets[0].data = r.bandSPL;
+    const pmax = Math.max(...spectrumChart.data.datasets[0].data.map(p => p.y));
+    spectrumChart.options.scales.y.max = Math.ceil(pmax / 10) * 10 + 10;
+    spectrumChart.options.scales.y.min = Math.ceil(pmax / 10) * 10 - 80;
+    const bmax = Math.max(...r.bandSPL);
+    splChart.options.scales.y.max = Math.ceil(bmax / 10) * 10 + 10;
+    splChart.options.scales.y.min = Math.ceil(bmax / 10) * 10 - 60;
+    spectrumChart.update('none'); splChart.update('none');
 }
-
-sliderD.oninput = updatePlot;
-sliderM.oninput = updatePlot;
-sliderX.oninput = updatePlot;
-sliderA.oninput = updatePlot;
+[sliderD, sliderM, sliderX, sliderA, sliderTI, sliderL].forEach(s => s.oninput = updatePlot);
+updatePlot();
 </script>
 </body>
 </html>

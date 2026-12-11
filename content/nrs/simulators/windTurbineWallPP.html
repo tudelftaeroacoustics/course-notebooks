@@ -82,7 +82,7 @@ input[type="range"] {
 
 <h1>Wall-Pressure Spectrum</h1>
 <div class="subtitle">
-Based on Equation (5) — Reynolds Number Dependence
+Goody (2004) model for a zero-pressure-gradient boundary layer
 </div>
 
 <div id="chartContainer">
@@ -92,7 +92,7 @@ Based on Equation (5) — Reynolds Number Dependence
 <!-- Slider for RT -->
 <div class="slider-group">
     <div class="slider-label">
-        <span>Reynolds number <i>R<sub>T</sub></i></span>
+        <span>Time-scale ratio <i>R<sub>T</sub></i> = (δ/U<sub>e</sub>)/(ν/u<sub>τ</sub><sup>2</sup>), a Reynolds-number effect</span>
         <span class="slider-value" id="valRT">100</span>
     </div>
     <input type="range" id="sliderRT" min="10" max="2000" step="10" value="100">
@@ -175,7 +175,8 @@ const spectrumChart = new Chart(ctx, {
                 type: 'logarithmic', 
                 min: 1e-3,
                 max: 1e4,
-                title: { display: true, text: 'ωδ/Uₑ' }
+                title: { display: true, text: 'ωδ/Uₑ' },
+                ticks: { callback: v => [1e-3, 1e-2, 1e-1, 1, 10, 100, 1e3, 1e4].some(t => Math.abs(v / t - 1) < 1e-6) ? String(v) : '' }
             },
             y: { 
                 type: 'linear',

@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <title>Propeller Noise SPL Calculator</title>
 <script src="vendor/chart.min.js"></script>
-<script src="vendor/math.min.js"></script>
 <style>
 body {
     font-family: Arial, sans-serif;
@@ -67,7 +66,7 @@ input[type="range"] {
 <body>
 <div class="container">
 <h1>Propeller Noise SPL Calculator</h1>
-<div class="subtitle">Twin Otter Three-Bladed Propeller - Harmonic Tones</div>
+<div class="subtitle">Loading-noise tones of a three-bladed model propeller (D = 0.21 m), Gutin formula with forward flight</div>
 
 <div id="chartContainer">
 <canvas id="splChart"></canvas>
@@ -76,23 +75,23 @@ input[type="range"] {
 <!-- Sliders -->
 <div class="slider-group">
     <div class="slider-label">
-        <span>Retarded Radiation Angle θ₁ [degrees]</span>
+        <span>Radiation angle θ<sub>1</sub> from the propeller axis [degrees]</span>
         <span class="slider-value" id="valTheta">90</span>
     </div>
-    <input type="range" id="sliderTheta" min="0" max="180" step="5" value="90">
+    <input type="range" id="sliderTheta" min="5" max="175" step="5" value="90">
 </div>
 
 <div class="slider-group">
     <div class="slider-label">
-        <span>Tip Rotational Mach Number M<sub>t</sub></span>
-        <span class="slider-value" id="valMt">0.50</span>
+        <span>Shaft rotation frequency n [Hz]</span>
+        <span class="slider-value" id="valFreq">230</span>
     </div>
-    <input type="range" id="sliderMt" min="0.1" max="0.9" step="0.05" value="0.5">
+    <input type="range" id="sliderFreq" min="100" max="400" step="10" value="230">
 </div>
 
 <div class="slider-group">
     <div class="slider-label">
-        <span>Flight Mach Number M<sub>x</sub></span>
+        <span>Flight Mach number M<sub>x</sub></span>
         <span class="slider-value" id="valMx">0.00</span>
     </div>
     <input type="range" id="sliderMx" min="0" max="0.3" step="0.01" value="0">
@@ -100,127 +99,86 @@ input[type="range"] {
 
 <div class="slider-group">
     <div class="slider-label">
-        <span>Shaft Rotation Frequency [Hz]</span>
-        <span class="slider-value" id="valFreq">230</span>
+        <span>Thrust coefficient C<sub>T</sub> = T/(ρn²D⁴)</span>
+        <span class="slider-value" id="valCT">0.100</span>
     </div>
-    <input type="range" id="sliderFreq" min="100" max="400" step="10" value="230">
+    <input type="range" id="sliderCT" min="0" max="0.2" step="0.005" value="0.1">
+</div>
+
+<div class="slider-group">
+    <div class="slider-label">
+        <span>Power coefficient C<sub>P</sub> = P/(ρn³D⁵)</span>
+        <span class="slider-value" id="valCP">0.045</span>
+    </div>
+    <input type="range" id="sliderCP" min="0.005" max="0.1" step="0.005" value="0.045">
 </div>
 
 <div class="info-box">
-    <h3>Configuration</h3>
-    <p><strong>Propeller:</strong> D = 0.21 m, B = 3 blades, r<sub>obs</sub> = 10D = 2.1 m</p>
-    <p><strong>BPF (Blade Passing Frequency):</strong> <span id="bpfValue">690</span> Hz</p>
-    <p><strong>Showing harmonics:</strong> 1×BPF to 5×BPF</p>
-    <p><strong>Angles:</strong> 0° = upstream, 90° = disk plane, 180° = downstream</p>
+    <h3>Operating point</h3>
+    <p><strong>Propeller:</strong> D = 0.21 m, B = 3 blades, chord/diameter = 0.08, effective radius z<sub>eff</sub> = 0.8</p>
+    <p><strong>Observer:</strong> on a line parallel to the propeller axis, at sideline distance y = 10D = 2.1 m (distance to the propeller = y / sin θ)</p>
+    <p><strong>Tip Mach number</strong> M<sub>t</sub> = πnD/c<sub>0</sub> = <span id="mtValue"></span> &nbsp;·&nbsp; <strong>BPF</strong> = Bn = <span id="bpfValue"></span> Hz</p>
+    <p><strong>Thrust</strong> T = <span id="tValue"></span> N &nbsp;·&nbsp; <strong>Shaft power</strong> P = <span id="pValue"></span> W &nbsp;·&nbsp; retarded angle θ = <span id="thValue"></span>°</p>
+    <p><strong>Angles:</strong> 0° = upstream on the axis, 90° = propeller disk plane, 180° = downstream</p>
+    <p style="font-size:12px;color:#555">The formula is written in imperial units (y and D in ft, T in lbf, P in hp, c<sub>0</sub> in ft/s; the constant 538 673 then gives dB re 20 μPa). The calculator converts the SI inputs before using it. Only loading noise is included: thickness noise and broadband noise are not.</p>
 </div>
 
 </div>
 
 <script>
-// Fixed parameters
-const D = 0.21;          // Propeller diameter [m]
-const B = 3;             // Number of blades
-const z_eff = 0.8;       // Effective radius
-const c0 = 343.0;        // Sound velocity [m/s]
-const rho0 = 1.225;      // Air density [kg/m³]
-const r_t = D / 2;       // Tip radius
-const r_obs = 10 * D;    // Observer distance
+// Fixed parameters (SI)
+const D = 0.21;          // propeller diameter [m]
+const B = 3;             // number of blades
+const z_eff = 0.8;       // effective radius r/r_t
+const BD = 0.08;         // blade chord / diameter
+const c0 = 343.0;        // speed of sound [m/s]
+const rho0 = 1.225;      // air density [kg/m^3]
+const y_obs = 10 * D;    // sideline distance [m]
 
-// Bessel function J_n (first kind) - simple approximation for small to moderate arguments
+// Unit conversions to the imperial units of the formula
+const FT = 0.3048, LBF = 4.44822, HP = 745.7;
+
+// Bessel function of the first kind, integer order: J_n(x) = (1/pi) * int_0^pi cos(n*t - x*sin t) dt
 function besselJ(n, x) {
-    // Use math.js for Bessel functions if available
-    if (typeof math !== 'undefined' && math.besselJ) {
-        return math.besselJ(n, x);
+    const N = 400; let s = 0;
+    for (let k = 0; k <= N; k++) {
+        const t = Math.PI * k / N, w = (k === 0 || k === N) ? 0.5 : 1;
+        s += w * Math.cos(n * t - x * Math.sin(t));
     }
-    
-    // Fallback: series approximation for small x
-    if (Math.abs(x) < 10) {
-        let sum = 0;
-        let term = Math.pow(x/2, n) / factorial(n);
-        sum += term;
-        
-        for (let k = 1; k < 20; k++) {
-            term *= -Math.pow(x/2, 2) / (k * (k + n));
-            sum += term;
-            if (Math.abs(term) < 1e-10) break;
-        }
-        return sum;
-    }
-    
-    // For larger x, use asymptotic approximation
-    const phase = x - (n * Math.PI / 2) - (Math.PI / 4);
-    return Math.sqrt(2 / (Math.PI * x)) * Math.cos(phase);
+    return s / N;
 }
 
-function factorial(n) {
-    if (n <= 1) return 1;
-    let result = 1;
-    for (let i = 2; i <= n; i++) result *= i;
-    return result;
-}
-
-function calculateSPL(theta_1, M_t, M_x, f_shaft) {
+function calculateSPL(theta_1, f_shaft, M_x, CT, CP) {
     const BPF = B * f_shaft;
-    
-    // Calculate up to 5×BPF
-    const m_max = 5;
-    const frequencies = [];
-    const SPL = [];
-    
-    // Convert angle to radians
-    const theta_1_rad = theta_1 * Math.PI / 180;
-    
-    // Retarded angle
-    const cos_theta = Math.cos(theta_1_rad) * Math.sqrt(1 - M_x**2 * Math.sin(theta_1_rad)**2) +
-                      M_x * Math.sin(theta_1_rad)**2;
-    
-    // Mode parameter
-    const z = r_obs / r_t;
-    const M_r = Math.sqrt(M_x**2 + z**2 * M_t**2);
-    
-    // Noncompactness factor
-    const X = (Math.PI * B * M_t) / (M_r * (1 - M_x * cos_theta));
-    const Psi_L = Math.sin(X) / X;
-    
-    // Estimated thrust and power
-    const V_tip = M_t * c0;
-    const T = 0.5 * rho0 * V_tip**2 * Math.PI * r_t**2 * 0.1;
-    const W = T * V_tip * 0.8;
-    
-    // Calculate for each harmonic
-    for (let m = 1; m <= m_max; m++) {
-        const f = m * BPF;
-        frequencies.push(f);
-        
-        // Bessel function argument
-        const bessel_arg = m * B * z_eff * M_t * Math.sin(theta_1_rad);
-        const J_mB = besselJ(m * B, bessel_arg);
-        
-        // SPL formula
-        const term1 = (538.673 * m * B * M_t * Math.sin(theta_1_rad)) /
-                      (r_obs * D * (1 - M_x * cos_theta));
-        
-        const term2 = (cos_theta / (1 - M_x * cos_theta)) * T -
-                      (550 / (z_eff**2 * M_t**2 * c0)) * W;
-        
-        const term3 = Psi_L * J_mB;
-        
-        const amplitude = Math.abs(term1 * term2 * term3);
-        
-        if (amplitude > 0) {
-            SPL.push(20 * Math.log10(amplitude));
-        } else {
-            SPL.push(-100); // Very low value instead of -Infinity
-        }
+    const M_t = Math.PI * f_shaft * D / c0;
+    const T = CT * rho0 * f_shaft**2 * D**4;      // thrust [N]
+    const P = CP * rho0 * f_shaft**3 * D**5;      // shaft power [W]
+
+    // Retarded angle theta from the current angle theta_1
+    const t1 = theta_1 * Math.PI / 180;
+    const cos_th = Math.cos(t1) * Math.sqrt(1 - M_x**2 * Math.sin(t1)**2) + M_x * Math.sin(t1)**2;
+    const sin_th = Math.sqrt(Math.max(0, 1 - cos_th**2));
+    const dop = 1 - M_x * cos_th;
+
+    const M_r = Math.sqrt(M_x**2 + z_eff**2 * M_t**2);   // section Mach number at z_eff
+
+    const frequencies = [], SPL = [];
+    for (let m = 1; m <= 5; m++) {
+        frequencies.push(m * BPF);
+        const X = m * B * M_t * BD / (2 * M_r * dop);
+        const Psi_L = X === 0 ? 1 : Math.sin(X) / X;
+        const J = besselJ(m * B, m * B * z_eff * M_t * sin_th / dop);
+        const pre = 538673 * m * B * M_t * sin_th / ((y_obs / FT) * (D / FT) * dop);
+        const loads = (cos_th / dop) * (T / LBF) - 550 / (z_eff**2 * M_t**2 * (c0 / FT)) * (P / HP);
+        const amp = Math.abs(pre * loads * Psi_L * J);
+        SPL.push(amp > 0 ? 20 * Math.log10(amp) : -100);
     }
-    
-    return { frequencies, SPL, BPF };
+    return { frequencies, SPL, BPF, M_t, T, P, theta: Math.acos(cos_th) * 180 / Math.PI };
 }
 
 // Chart setup
 const ctx = document.getElementById('splChart').getContext('2d');
-
-const initialData = calculateSPL(90, 0.5, 0, 230);
+const initialData = calculateSPL(90, 230, 0, 0.1, 0.045);
 
 const splChart = new Chart(ctx, {
     type: 'scatter',
@@ -238,23 +196,13 @@ const splChart = new Chart(ctx, {
     plugins: [{
         id: 'verticalLines',
         afterDatasetsDraw: (chart) => {
-            const ctx = chart.ctx;
-            const xAxis = chart.scales.x;
-            const yAxis = chart.scales.y;
-            
+            const ctx = chart.ctx, xAxis = chart.scales.x, yAxis = chart.scales.y;
             chart.data.datasets[0].data.forEach((point) => {
+                if (point.y < yAxis.min) return;
                 const x = xAxis.getPixelForValue(point.x);
-                const y = yAxis.getPixelForValue(point.y);
-                const yBottom = yAxis.getPixelForValue(yAxis.min);
-                
-                // Draw vertical line
                 ctx.save();
-                ctx.strokeStyle = '#0066cc';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(x, yBottom);
-                ctx.lineTo(x, y);
-                ctx.stroke();
+                ctx.strokeStyle = '#0066cc'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(x, yAxis.getPixelForValue(yAxis.min)); ctx.lineTo(x, yAxis.getPixelForValue(point.y)); ctx.stroke();
                 ctx.restore();
             });
         }
@@ -262,6 +210,7 @@ const splChart = new Chart(ctx, {
     options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false,
         scales: {
             x: {
                 type: 'linear',
@@ -270,6 +219,7 @@ const splChart = new Chart(ctx, {
                 max: 5 * initialData.BPF * 1.05
             },
             y: {
+                min: 0, max: 120,
                 title: { display: true, text: 'SPL [dB re 20 μPa]', font: { size: 14 } }
             }
         },
@@ -278,7 +228,7 @@ const splChart = new Chart(ctx, {
             tooltip: {
                 callbacks: {
                     label: function(context) {
-                        return `SPL: ${context.parsed.y.toFixed(1)} dB at ${context.parsed.x.toFixed(1)} Hz`;
+                        return `SPL: ${context.parsed.y.toFixed(1)} dB at ${context.parsed.x.toFixed(0)} Hz`;
                     }
                 }
             }
@@ -286,40 +236,33 @@ const splChart = new Chart(ctx, {
     }
 });
 
-// Update function
 function updatePlot() {
     const theta_1 = parseFloat(sliderTheta.value);
-    const M_t = parseFloat(sliderMt.value);
-    const M_x = parseFloat(sliderMx.value);
     const f_shaft = parseFloat(sliderFreq.value);
-    
-    // Update display values
+    const M_x = parseFloat(sliderMx.value);
+    const CT = parseFloat(sliderCT.value);
+    const CP = parseFloat(sliderCP.value);
+
     valTheta.textContent = theta_1.toFixed(0);
-    valMt.textContent = M_t.toFixed(2);
-    valMx.textContent = M_x.toFixed(2);
     valFreq.textContent = f_shaft.toFixed(0);
-    
-    // Calculate new SPL
-    const result = calculateSPL(theta_1, M_t, M_x, f_shaft);
-    
-    // Update BPF display
-    document.getElementById('bpfValue').textContent = result.BPF.toFixed(1);
-    
-    // Update chart data
-    splChart.data.datasets[0].data = result.frequencies.map((f, i) => ({
-        x: f,
-        y: result.SPL[i]
-    }));
-    splChart.options.scales.x.max = 5 * result.BPF * 1.05;
-    
+    valMx.textContent = M_x.toFixed(2);
+    valCT.textContent = CT.toFixed(3);
+    valCP.textContent = CP.toFixed(3);
+
+    const r = calculateSPL(theta_1, f_shaft, M_x, CT, CP);
+    bpfValue.textContent = r.BPF.toFixed(0);
+    mtValue.textContent = r.M_t.toFixed(2);
+    tValue.textContent = r.T.toFixed(1);
+    pValue.textContent = r.P.toFixed(0);
+    thValue.textContent = r.theta.toFixed(1);
+
+    splChart.data.datasets[0].data = r.frequencies.map((f, i) => ({ x: f, y: r.SPL[i] }));
+    splChart.options.scales.x.max = 5 * r.BPF * 1.05;
     splChart.update('none');
 }
 
-// Attach event listeners
-sliderTheta.oninput = updatePlot;
-sliderMt.oninput = updatePlot;
-sliderMx.oninput = updatePlot;
-sliderFreq.oninput = updatePlot;
+[sliderTheta, sliderFreq, sliderMx, sliderCT, sliderCP].forEach(s => s.oninput = updatePlot);
+updatePlot();
 </script>
 </body>
 </html>
