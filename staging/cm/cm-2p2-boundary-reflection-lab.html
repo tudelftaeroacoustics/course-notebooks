@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boundary reflection lab</title>
+<meta name="claude:search" content="Interactive 1D lab that sends a tone burst at a simulation boundary and measures the echo for a hard wall, a pressure-release end, a characteristic boundary condition and a sponge layer of adjustable width and strength.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-CM01p 2027 · 2.2 Boundary conditions · explorer cm-2p2-boundary-reflection-lab */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+
+</style></head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Boundary reflection lab</h1>
+<p class="lead">A simulation domain has to end somewhere, and every end can send sound back into the region you care about. Send a pulse at the boundary, listen at the microphone for the echo, and find a boundary that keeps quiet.</p>
+<p class="note"><b>Model used:</b> the 1D linear acoustic equations solved on a staggered grid with leapfrog time stepping (20 points per wavelength at the reference frequency, CFL 0.5). The incident wave is a short tone burst travelling to the right. Boundary options: a hard wall, a pressure-release end, a simple characteristic (non-reflecting) condition, or a sponge layer that damps the wave before it reaches a wall. Only waves that hit the boundary head-on: in 2D and 3D, oblique waves reflect more from characteristic conditions. This is not the code of the graded 2.2 notebook: use it for intuition, then use the notebook for your answers.</p>
+<div class="grid">
+  <div class="card">
+    <h3>What the microphone records</h3>
+    <svg class="fig" id="mic" role="img" aria-label="Pressure at the microphone versus time: the incident burst, then the echo from the boundary"></svg>
+    <div class="legend"><span><i style="background:var(--cy)"></i>pressure at the microphone</span><span><i style="background:var(--am)"></i>echo window</span></div>
+    <p class="small">The first burst is the wave going out; anything inside the amber window came back from the boundary.</p>
+  </div>
+  <div class="card">
+    <h3>Echo versus frequency</h3>
+    <svg class="fig" id="rf" role="img" aria-label="Reflection coefficient versus sponge width in wavelengths"></svg>
+    <p class="small">The same boundary hit by bursts of lower and higher frequency. A matched sponge damps all frequencies alike; with pressure-only damping the long waves (left) bounce back much more.</p>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Result</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>Equations and boundary conditions</summary>
+<p>\(\partial p/\partial t = -\rho c^2\,\partial u/\partial x - \sigma(x)\,p\), \(\;\partial u/\partial t = -\tfrac1\rho\,\partial p/\partial x - s\,\sigma(x)\,u\), with \(s = 1\) when both variables are damped ("matched") and \(s = 0\) when only the pressure is. In the sponge \(\sigma(x) = \sigma_{max}\,(\xi/W)^m\), \(\xi\) the depth into a sponge of width \(W\). Hard wall: \(u = 0\). Pressure release: \(p = 0\). Characteristic: the boundary velocity is set to \(u = p/(\rho c)\), the relation of a wave leaving to the right, so in the continuous problem nothing comes back.</p>
+<p class="small">Reflection coefficient \(R\) = largest pressure in the echo window divided by the largest pressure of the incident burst at the microphone. \(20\log_{10}R\) gives it in dB.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+
+const st={};
+function ctlBuild(spec){ // spec: [{k,type:'sel'|'rng',lab,opts|min,max,step,fmt}]
+  $('ctl').innerHTML='<h3>Settings</h3>'+spec.map(s=>s.type==='sel'?`<label for="${s.k}">${s.lab}</label><select id="${s.k}">${s.opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`:s.type==='h'?`<p class="small" style="margin:12px 0 0;font-weight:500;color:var(--nv)">${s.lab}</p>`:`<label>${s.lab}<output id="o_${s.k}"></output></label><input type="range" id="${s.k}" min="${s.min}" max="${s.max}" step="${s.step}">`).join('');
+  for(const s of spec){if(s.type==='h')continue;const e=$(s.k);e[s.type==='sel'?'onchange':'oninput']=()=>{st[s.k]=s.type==='sel'?e.value:(s.tr?s.tr(+e.value):+e.value);sync()}}
+  window._spec=spec}
+function sync(){for(const s of _spec){if(s.type==='h')continue;const e=$(s.k);e.value=s.type==='sel'?st[s.k]:(s.inv?s.inv(st[s.k]):st[s.k]);const o=$('o_'+s.k);if(o)o.textContent=s.f?s.f(st[s.k]):st[s.k]}draw()}
+function presets(P){$('pre').innerHTML=P.map(p=>`<button data-k="${p.k}" aria-pressed="false">${p.n}</button>`).join('');
+  document.querySelectorAll('#pre button').forEach(b=>b.onclick=()=>{const p=P.find(q=>q.k===b.dataset.k);Object.assign(st,typeof p.s==="function"?p.s(st):p.s);$('why').textContent=p.w;sync();document.querySelectorAll('#pre button').forEach(x=>x.setAttribute('aria-pressed',x===b))})}
+function kpis(arr){$('kpi').innerHTML=arr.map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('')}
+function msg(t,warn){$('msg').textContent=t;$('msg').className='msg'+(warn?' warn':'')}
+addEventListener('resize',()=>draw());
+
+Object.assign(st,{bc:'sponge',W:2,sig:0.3,m:2,mat:'yes'});
+ctlBuild([
+ {k:'bc',type:'sel',lab:'Boundary',opts:[['wall','Hard wall'],['open','Pressure release (p = 0)'],['char','Characteristic (non-reflecting)'],['sponge','Sponge layer + wall behind it']]},
+ {type:'h',lab:'Sponge (if chosen)'},
+ {k:'W',type:'rng',lab:'Width (wavelengths at reference f)',min:0.25,max:6,step:0.25},
+ {k:'sig',type:'rng',lab:'Strength σmax (× c/Δx)',min:0.01,max:1,step:0.01},
+ {k:'m',type:'rng',lab:'Profile power m',min:0,max:4,step:1},
+ {k:'mat',type:'sel',lab:'Damped variables',opts:[['yes','Pressure and velocity (matched)'],['no','Pressure only']]}]);
+const PPW0=20;
+function run(ppw,keep){const s=st;const Wc=s.bc==='sponge'?Math.round(s.W*PPW0):0;const Li=16*PPW0;const N=Li+Wc;const dt=0.5;
+ const p=new Float64Array(N),u=new Float64Array(N+1),sp=new Float64Array(N);
+ for(let i=Li;i<N;i++){const xi=(i-Li+0.5)/Wc;sp[i]=s.sig*Math.pow(xi,s.m)}
+ const x0=5*PPW0,sg=1.5*PPW0,lam=ppw;for(let i=0;i<N;i++){const d=i+0.5-x0;p[i]=Math.exp(-d*d/(2*sg*sg))*Math.cos(2*Math.PI*d/lam)}
+ for(let i=1;i<N;i++){const d=i+0.25-x0;u[i]=Math.exp(-d*d/(2*sg*sg))*Math.cos(2*Math.PI*d/lam)} // right-going: u = p (rho c = 1), half-step offset
+ const probe=8*PPW0,steps=Math.round((2*(Li-probe)+2*Wc+16*PPW0)/dt);const tr=[];
+ for(let n=0;n<steps;n++){
+  for(let i=1;i<N;i++){const su=s.mat==='yes'?(sp[i-1]+sp[i])/2:0;u[i]=(u[i]*(1-su*dt/2)-dt*(p[i]-p[i-1]))/(1+su*dt/2)}
+  u[0]=-p[0]; // left: characteristic, wave leaving to the left
+  if(s.bc==='wall'||s.bc==='sponge')u[N]=0;else if(s.bc==='char')u[N]=p[N-1];else u[N]=2*p[N-1]-u[N-1]; // open: extrapolate so p(N)=0 at the face
+  for(let i=0;i<N;i++){p[i]=(p[i]*(1-sp[i]*dt/2)-dt*(u[i+1]-u[i]))/(1+sp[i]*dt/2)}
+  if(s.bc==='open'){} 
+  tr.push(p[probe])}
+ const tInc=(probe-x0)/1,half=4*sg;const t1=Math.round((tInc+half)/dt);
+ let inc=0,ref=0;for(let n=0;n<tr.length;n++){if(n<t1)inc=Math.max(inc,Math.abs(tr[n]));else ref=Math.max(ref,Math.abs(tr[n]))}
+ let ss=0;for(let i=Li;i<N;i++)ss+=sp[i];return {tr,dt,t1,R:ref/inc,Wc,rt:Math.exp(-2*ss)}}
+function draw(){const r=run(PPW0);const pts=r.tr.map((v,i)=>[i*r.dt/PPW0,v]);const tEnd=pts[pts.length-1][0];
+ const g=lineChart($('mic'),{x:[0,tEnd],y:[-1.2,1.2],xl:'time (periods of the reference wave)',yl:'pressure',yd:1,series:[{pts,col:css('--cy'),w:1.6}],vl:[{x:r.t1*r.dt/PPW0,col:css('--am'),label:'echo window →'}]});
+ const rows=[];for(const f of [0.25,0.35,0.5,0.7,1,1.4,2,2.8,4]){const ppw=PPW0/f;if(ppw<6)continue;const q=run(ppw);rows.push([f,Math.max(1e-4,q.R)])}
+ const xs=rows.map(r=>r[0]);const dB=rows.map(r=>[r[0],20*Math.log10(r[1])]);
+ lineChart($('rf'),{x:[Math.min(...xs),Math.max(...xs)],y:[-80,5],xl:'frequency / reference frequency',yl:'echo level (dB)',xd:1,series:[{pts:dB,col:css('--cy')}],marks:[{x:1,y:20*Math.log10(Math.max(1e-4,r.R)),col:css('--am')}],hl:[{y:-20,col:css('--gr'),label:'10 %'},{y:-40,col:css('--gr'),label:'1 %'}]});
+ const R=r.R;kpis([[fmt(100*R,R<0.1?2:1)+' %','echo / incident'],[(Math.abs(20*Math.log10(Math.max(R,1e-5)))<0.05?'0.0':fmt(20*Math.log10(Math.max(R,1e-5)),1))+' dB','echo level'],[r.Wc?r.Wc+' cells':'0','extra cells for the sponge'],[fmt(100*r.Wc/(16*PPW0),0)+' %','grid added (1D)']]);
+ let m='';if(st.bc==='wall')m='A hard wall sends everything back with the same sign: the echo is as loud as the wave.';else if(st.bc==='open')m='A pressure-release end also reflects everything, with the sign flipped. Neither is a model of free space.';else if(st.bc==='char')m=`The characteristic condition lets a head-on wave out with a ${fmt(100*R,1)} % echo. It only works this well for waves that hit it head-on and for small, linear disturbances.`;else{m=`The sponge returns ${fmt(100*R,1)} % at the reference frequency.`;if(R>0.05)m+=r.rt>0.3*R?' It is too weak or too thin: the wave reaches the wall behind it and comes back (round-trip damping only '+fmt(100*(1-r.rt),0)+' %).':(st.mat==='no'?' Damping only the pressure changes the impedance inside the sponge, so the sponge itself reflects.':' It changes too abruptly: the sponge itself reflects. Make it wider or smoother (higher profile power).');else m+=' Good: wide and smooth enough. Check the other frequencies on the right-hand plot.'}
+ msg(m,R>0.05)}
+presets([
+ {k:'wall',n:'Hard wall',s:{bc:'wall'},w:'The worst case: the domain edge behaves like a solid wall and the echo is as loud as the wave itself.'},
+ {k:'char',n:'Characteristic condition',s:{bc:'char'},w:'For a wave hitting the boundary head-on, a characteristic condition is almost silent. In 2D and 3D, waves arriving at an angle and non-linear flow structures leaving the domain break this.'},
+ {k:'thin',n:'Thin, abrupt sponge',s:{bc:'sponge',W:0.5,sig:1,m:0,mat:'yes'},w:'Half a wavelength of full-strength damping that starts abruptly: the sudden change reflects several percent of the wave. Try profile power 1 or 2 with the same width: a gentle ramp is much quieter.'},
+ {k:'weak',n:'Wide, weak sponge',s:{bc:'sponge',W:3,sig:0.02,m:2,mat:'yes'},w:'Wide but too weak: the wave crosses the sponge, hits the wall behind it, and crosses it again before it returns. Damping over the round trip is what counts.'},
+ {k:'good',n:'Wide, smooth sponge',s:{bc:'sponge',W:3,sig:0.3,m:2,mat:'yes'},w:'Three wavelengths with a quadratic ramp: the echo is tiny at every frequency. Now switch to pressure-only damping and watch the low-frequency end of the right-hand plot.'},
+ {k:'ponly',n:'Damp pressure only',s:{bc:'sponge',W:1,sig:1,m:0,mat:'no'},w:'Damping only the pressure changes the impedance of the medium inside the sponge: almost half the wave comes back. Switch to "pressure and velocity" with the same settings and compare. Sponge design is about absorbing without changing the impedance.'}]);
+sync();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>

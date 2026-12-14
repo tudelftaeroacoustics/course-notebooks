@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampling and spectra lab</title>
+<meta name="claude:search" content="Interactive lab on sampling and spectral analysis: build a signal of two tones and noise, then see aliasing, frequency resolution, leakage and the effect of averaging in a Welch spectrum.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-CM01p 2027 · 1.3 Basics of signal processing · explorer cm-1p3-sampling-spectra-lab */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+
+</style></head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Sampling and spectra lab</h1>
+<p class="lead">Every simulation and every measurement ends as a list of samples. How fast you sample, how long you record and how many blocks you average decide which frequencies you can see, how finely you can separate them and how much you can trust the levels. Build a signal and look at its spectrum the way your post-processing would.</p>
+<p class="note"><b>Model used:</b> a synthetic signal of two tones plus random broadband noise, sampled at \(f_s\) and analysed with Welch's method: blocks of \(N\) samples with 50 % overlap, an optional Hann window, and the averaged power spectral density. Ideal sampling with no anti-aliasing filter (so you can see aliasing), no measurement or numerical errors. The noise is random but repeatable, so changing a setting changes the picture, not the luck.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Signal and samples (first 20 ms)</h3>
+    <svg class="fig" id="sig" role="img" aria-label="Continuous signal with the sampled points on top"></svg>
+    <div class="legend"><span><i style="background:var(--gr)"></i>tones only</span><span><i style="background:var(--cy)"></i>samples (tones + noise)</span></div>
+  </div>
+  <div class="card">
+    <h3>Spectrum (Welch average)</h3>
+    <svg class="fig" id="psd" role="img" aria-label="Power spectral density in decibels versus frequency"></svg>
+    <p class="small">Dashed lines: the true tone frequencies. A peak away from them is an alias. The spectrum ends at the Nyquist frequency \(f_s/2\).</p>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Analysis settings in numbers</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>The four numbers that matter</summary>
+<ul>
+<li><b>Nyquist frequency</b> \(f_s/2\): the highest frequency you can see. A tone above it folds back to \(|f - k f_s|\), the alias.</li>
+<li><b>Frequency resolution</b> \(\Delta f = f_s/N\) = 1 / block duration. Two tones closer than about 2 \(\Delta f\) merge.</li>
+<li><b>Record length</b> \(T = (N_{avg}+1)\,N/(2 f_s)\) with 50 % overlap. In a simulation this is physical time you must pay for.</li>
+<li><b>Statistical scatter</b>: each block's spectrum of noise scatters by about 100 %; averaging \(N_{avg}\) blocks brings this down to about \(1/\sqrt{N_{avg}}\), or \(\pm 10\log_{10}(1 + 1/\sqrt{N_{avg}})\) dB.</li>
+</ul>
+<p class="small">A tone that does not fall exactly on a frequency bin leaks into its neighbours; a Hann window reduces this leakage at the price of a wider peak.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+
+const st={};
+function ctlBuild(spec){ // spec: [{k,type:'sel'|'rng',lab,opts|min,max,step,fmt}]
+  $('ctl').innerHTML='<h3>Settings</h3>'+spec.map(s=>s.type==='sel'?`<label for="${s.k}">${s.lab}</label><select id="${s.k}">${s.opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`:s.type==='h'?`<p class="small" style="margin:12px 0 0;font-weight:500;color:var(--nv)">${s.lab}</p>`:`<label>${s.lab}<output id="o_${s.k}"></output></label><input type="range" id="${s.k}" min="${s.min}" max="${s.max}" step="${s.step}">`).join('');
+  for(const s of spec){if(s.type==='h')continue;const e=$(s.k);e[s.type==='sel'?'onchange':'oninput']=()=>{st[s.k]=s.type==='sel'?e.value:(s.tr?s.tr(+e.value):+e.value);sync()}}
+  window._spec=spec}
+function sync(){for(const s of _spec){if(s.type==='h')continue;const e=$(s.k);e.value=s.type==='sel'?st[s.k]:(s.inv?s.inv(st[s.k]):st[s.k]);const o=$('o_'+s.k);if(o)o.textContent=s.f?s.f(st[s.k]):st[s.k]}draw()}
+function presets(P){$('pre').innerHTML=P.map(p=>`<button data-k="${p.k}" aria-pressed="false">${p.n}</button>`).join('');
+  document.querySelectorAll('#pre button').forEach(b=>b.onclick=()=>{const p=P.find(q=>q.k===b.dataset.k);Object.assign(st,typeof p.s==="function"?p.s(st):p.s);$('why').textContent=p.w;sync();document.querySelectorAll('#pre button').forEach(x=>x.setAttribute('aria-pressed',x===b))})}
+function kpis(arr){$('kpi').innerHTML=arr.map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('')}
+function msg(t,warn){$('msg').textContent=t;$('msg').className='msg'+(warn?' warn':'')}
+addEventListener('resize',()=>draw());
+
+Object.assign(st,{f1:1000,f2:2600,a2:0.5,noise:0.3,fs:8000,N:1024,nav:16,win:'hann'});
+const POW=v=>Math.pow(2,v),LG=v=>Math.round(Math.log2(v));
+ctlBuild([
+ {type:'h',lab:'Signal'},
+ {k:'f1',type:'rng',lab:'Tone 1 (Hz)',min:100,max:6000,step:10},
+ {k:'f2',type:'rng',lab:'Tone 2 (Hz)',min:100,max:9000,step:10},
+ {k:'a2',type:'rng',lab:'Tone 2 amplitude (tone 1 = 1)',min:0,max:1,step:0.05},
+ {k:'noise',type:'rng',lab:'Broadband noise (rms)',min:0,max:1,step:0.05},
+ {type:'h',lab:'Sampling and analysis'},
+ {k:'fs',type:'rng',lab:'Sampling frequency fs (Hz)',min:1000,max:20000,step:100},
+ {k:'N',type:'rng',lab:'Block size N (samples)',min:6,max:13,step:1,tr:POW,inv:LG},
+ {k:'nav',type:'rng',lab:'Averages (blocks)',min:1,max:64,step:1},
+ {k:'win',type:'sel',lab:'Window',opts:[['hann','Hann'],['rect','Rectangular (none)']]}]);
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let ur=1,ui=0;for(let j=0;j<len/2;j++){const p=i+j,q=p+len/2,xr=re[q]*ur-im[q]*ui,xi=re[q]*ui+im[q]*ur;re[q]=re[p]-xr;im[q]=im[p]-xi;re[p]+=xr;im[p]+=xi;const t=ur*wr-ui*wi;ui=ur*wi+ui*wr;ur=t}}}}
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function gauss(r){let u=0,v=0;while(u===0)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const sigT=t=>Math.sin(2*Math.PI*st.f1*t)+st.a2*Math.sin(2*Math.PI*st.f2*t+0.7);
+function alias(f){const fs=st.fs;let a=f%fs;if(a>fs/2)a=fs-a;return a}
+function draw(){const {fs,N,nav}=st;const L=Math.round((nav+1)*N/2);const r=rng(12345);const x=new Float64Array(L);for(let i=0;i<L;i++)x[i]=sigT(i/fs)+st.noise*gauss(r);
+ const w=new Float64Array(N);let sw=0;for(let i=0;i<N;i++){w[i]=st.win==='hann'?0.5-0.5*Math.cos(2*Math.PI*i/N):1;sw+=w[i]*w[i]}
+ const P=new Float64Array(N/2+1);for(let b=0;b<nav;b++){const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++)re[i]=x[b*N/2+i]*w[i];fft(re,im);for(let k=0;k<=N/2;k++)P[k]+=(re[k]*re[k]+im[k]*im[k])*(k===0||k===N/2?1:2)/(fs*sw)/nav}
+ const df=fs/N;const pts=[];for(let k=1;k<=N/2;k++)pts.push([k*df,10*Math.log10(P[k]+1e-14)]);
+ const mx=Math.ceil(Math.max(...pts.map(p=>p[1]))/10)*10;
+ const vl=[{x:st.f1,col:css('--gr'),label:'tone 1'}];if(st.a2>0)vl.push({x:st.f2,col:css('--gr'),label:'tone 2'});
+ lineChart($('psd'),{x:[0,fs/2],y:[mx-70,mx+3],xl:'frequency (Hz)',yl:'PSD (dB/Hz)',series:[{pts,col:css('--cy'),w:1.6}],vl:vl.filter(v=>v.x<=fs/2)});
+ const T=0.02,dense=[];for(let i=0;i<=600;i++){const t=T*i/600;dense.push([t*1000,sigT(t)])}const smp=[];const r2=rng(12345);for(let i=0;i/fs<=T;i++){const v=x[i];smp.push([i/fs*1000,v])}
+ const g=lineChart($('sig'),{x:[0,20],y:[-2.6,2.6],xl:'time (ms)',yl:'signal',yd:1,series:[{pts:dense.map((p,i)=>[p[0],p[1]]),col:css('--gr'),w:1.2},{pts:smp,col:css('--cy'),w:1.2}],marks:smp.length<160?smp.map(p=>({x:p[0],y:p[1],col:css('--cy'),r:2.6})):[]});
+ const Tr=L/fs,err=10*Math.log10(1+1/Math.sqrt(nav));
+ kpis([[fmt(fs/2,0)+' Hz','Nyquist frequency'],[fmt(df,1)+' Hz','frequency resolution Δf'],[fmt(1000*N/fs,1)+' ms','block duration'],[fmt(Tr,2)+' s','record length needed'],['±'+fmt(err,1)+' dB','scatter of the noise level']]);
+ const out=[];for(const [n,f] of [['Tone 1',st.f1],['Tone 2',st.f2]]){if(n==='Tone 2'&&st.a2===0)continue;if(f>fs/2)out.push(`${n} (${f} Hz) is above the Nyquist frequency and shows up as an alias at ${fmt(alias(f),0)} Hz.`)}
+ if(st.a2>0&&Math.abs(st.f1-st.f2)<2*df&&st.f2<=fs/2)out.push(`The two tones are only ${fmt(Math.abs(st.f1-st.f2),0)} Hz apart, less than 2 Δf: they merge into one peak. Use longer blocks.`);
+ if(nav<4&&st.noise>0)out.push('With so few averages the noise floor is ragged: a single bump can be mistaken for a tone.');
+ msg(out.length?out.join(' '):'Both tones are resolved and in the right place, and the noise floor is smooth enough to read.',out.length>0)}
+const B0={f1:1000,f2:2600,a2:0.5,noise:0.3,fs:8000,N:1024,nav:16,win:'hann'};
+presets([
+ {k:'ok',n:'Well set up',s:{f1:1000,f2:2600,a2:0.5,noise:0.3,fs:8000,N:1024,nav:16,win:'hann'},w:'Both tones are below the Nyquist frequency, well apart, and 16 averages give a smooth noise floor.'},
+ {k:'alias',n:'Aliasing',s:{...B0,fs:4000},w:'At 4 kHz sampling the Nyquist frequency is 2 kHz. The 2.6 kHz tone folds back to 4.0 − 2.6 = 1.4 kHz, where nothing is: a simulation sampled too slowly invents tones. Choose the output rate first, from the highest frequency you need.'},
+ {k:'close',n:'Two close tones',s:{...B0,f2:1040,a2:0.8,N:128},w:'With 128-sample blocks Δf is 62.5 Hz, so tones 40 Hz apart merge. Raise the block size to 1024 or more and they separate: finer resolution needs longer blocks, so longer simulations.'},
+ {k:'few',n:'One block only',s:{...B0,nav:1,noise:0.6},w:'A single block: the noise spectrum scatters by about ±3 dB and spikes look like tones. Averaging is what makes a spectrum trustworthy, and it costs simulation time.'},
+ {k:'leak',n:'Leakage without window',s:{...B0,f1:1015.625,a2:0,noise:0.02,win:'rect',N:256,nav:8},w:'The tone falls between two frequency bins. Without a window its energy leaks over a wide band and hides weak content; switch to Hann to contain it.'}]);
+sync();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving source explorer</title>
+<meta name="claude:search" content="Interactive explorer of a moving sound source: wavefronts crowd ahead and spread behind, with the Doppler shift and convective amplification heard by an observer at any angle.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-CM01p 2027 · 1.2 Moving compact monopole and dipole · explorer cm-1p2-moving-source-explorer */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+
+</style></head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>Moving source explorer</h1>
+<p class="lead">A source that moves squeezes the waves it sends forwards and stretches the ones it leaves behind. An observer in front hears a higher pitch and, for the same source, a louder sound. Move the source faster and walk the observer around it.</p>
+<p class="note"><b>Model used:</b> a compact source moving in a straight line at constant subsonic Mach number \(M\) through still air, observer in the far field at angle \(\theta\) from the direction of motion. Doppler factor \(f_{obs}/f_0 = 1/(1-M\cos\theta)\). Amplitude scaled as \(p \propto (1-M\cos\theta)^{-n}\), with \(n = 2\) for a monopole and \(n = 3\) for a dipole by default. The exponent depends on how the source strength is defined (in the moving frame or not) and differs between textbooks, so it is a setting here: check the value used in the 1.2 lecture. No acceleration, no flow around the source, no refraction.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Wavefronts at this instant</h3>
+    <svg class="fig" id="fld" role="img" aria-label="Circular wavefronts emitted by a moving source, crowded in front and spread behind"></svg>
+    <p class="small">Each circle was emitted one source period earlier from where the source was then (dots). The observer (amber) sits at angle θ.</p>
+  </div>
+  <div class="card">
+    <h3>Level change around the source</h3>
+    <svg class="fig" id="dir" role="img" aria-label="Level change in decibels versus angle for monopole and dipole"></svg>
+    <div class="legend"><span><i style="background:var(--cy)"></i>chosen source</span><span><i style="background:var(--gr)"></i>the other source type</span></div>
+    <p class="small">0° is straight ahead, 180° straight behind. Level change relative to the same source at rest.</p>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>What the observer hears</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>Where the factor \(1-M\cos\theta\) comes from</summary>
+<p>A wave crest leaves the source at time \(\tau\) and reaches the observer at \(t = \tau + r(\tau)/c\). While the source moves towards the observer, \(r\) shrinks by \(U\cos\theta\) per second, so \(dt/d\tau = 1 - M\cos\theta\): crests emitted one period apart arrive \((1-M\cos\theta)\) periods apart. That is the Doppler factor. The same factor appears in the retarded-time solution of the wave equation for a moving source, raised to a power that depends on the source type: this is the convective amplification you meet in 1.2.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+
+const st={};
+function ctlBuild(spec){ // spec: [{k,type:'sel'|'rng',lab,opts|min,max,step,fmt}]
+  $('ctl').innerHTML='<h3>Settings</h3>'+spec.map(s=>s.type==='sel'?`<label for="${s.k}">${s.lab}</label><select id="${s.k}">${s.opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`:s.type==='h'?`<p class="small" style="margin:12px 0 0;font-weight:500;color:var(--nv)">${s.lab}</p>`:`<label>${s.lab}<output id="o_${s.k}"></output></label><input type="range" id="${s.k}" min="${s.min}" max="${s.max}" step="${s.step}">`).join('');
+  for(const s of spec){if(s.type==='h')continue;const e=$(s.k);e[s.type==='sel'?'onchange':'oninput']=()=>{st[s.k]=s.type==='sel'?e.value:(s.tr?s.tr(+e.value):+e.value);sync()}}
+  window._spec=spec}
+function sync(){for(const s of _spec){if(s.type==='h')continue;const e=$(s.k);e.value=s.type==='sel'?st[s.k]:(s.inv?s.inv(st[s.k]):st[s.k]);const o=$('o_'+s.k);if(o)o.textContent=s.f?s.f(st[s.k]):st[s.k]}draw()}
+function presets(P){$('pre').innerHTML=P.map(p=>`<button data-k="${p.k}" aria-pressed="false">${p.n}</button>`).join('');
+  document.querySelectorAll('#pre button').forEach(b=>b.onclick=()=>{const p=P.find(q=>q.k===b.dataset.k);Object.assign(st,typeof p.s==="function"?p.s(st):p.s);$('why').textContent=p.w;sync();document.querySelectorAll('#pre button').forEach(x=>x.setAttribute('aria-pressed',x===b))})}
+function kpis(arr){$('kpi').innerHTML=arr.map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('')}
+function msg(t,warn){$('msg').textContent=t;$('msg').className='msg'+(warn?' warn':'')}
+addEventListener('resize',()=>draw());
+
+Object.assign(st,{M:0.3,th:45,f0:500,src:'mono',nm:2,nd:3});
+ctlBuild([
+ {k:'M',type:'rng',lab:'Mach number M',min:0,max:0.9,step:0.01},
+ {k:'th',type:'rng',lab:'Observer angle θ (°)',min:0,max:180,step:1},
+ {k:'f0',type:'rng',lab:'Source frequency (Hz)',min:50,max:5000,step:10},
+ {k:'src',type:'sel',lab:'Source type',opts:[['mono','Monopole'],['dip','Dipole']]},
+ {k:'nm',type:'rng',lab:'Exponent n, monopole',min:1,max:4,step:0.5},
+ {k:'nd',type:'rng',lab:'Exponent n, dipole',min:1,max:5,step:0.5}]);
+const dL=(M,th,n)=>-20*n*Math.log10(1-M*Math.cos(th*Math.PI/180));
+function draw(){const svg=$('fld');const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.innerHTML='';svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const J=9,s=Math.min(W/(2*J+2+st.M*J),H/(2*J+2))*0.95;const cx=W/2+st.M*J*s*0.5,cy=H/2;
+ for(let j=J;j>=1;j--){svgEl('circle',{cx:cx-st.M*j*s,cy,r:j*s,fill:'none',stroke:css('--cy'),'stroke-width':1.6,opacity:0.35+0.65*(1-j/J)},svg);svgEl('circle',{cx:cx-st.M*j*s,cy,r:2.2,fill:css('--gr')},svg)}
+ svgEl('circle',{cx,cy,r:6,fill:css('--nv')},svg);svgEl('line',{x1:cx+10,y1:cy,x2:cx+40,y2:cy,stroke:css('--nv'),'stroke-width':2},svg);svgEl('path',{d:`M${cx+40},${cy-5}L${cx+48},${cy}L${cx+40},${cy+5}Z`,fill:css('--nv')},svg);
+ const R=J*s*0.92,a=st.th*Math.PI/180;const ox=cx+R*Math.cos(a),oy=cy-R*Math.sin(a);svgEl('line',{x1:cx,y1:cy,x2:ox,y2:oy,stroke:css('--am'),'stroke-dasharray':'4 4'},svg);svgEl('circle',{cx:ox,cy:oy,r:7,fill:css('--am'),stroke:'#fff','stroke-width':1.5},svg);txt(svg,ox+10,oy-8,'observer',{fill:css('--am')});
+ txt(svg,cx,cy+22,'M = '+st.M.toFixed(2),{'text-anchor':'middle',fill:css('--ink')});
+ const n=st.src==='mono'?st.nm:st.nd,n2=st.src==='mono'?st.nd:st.nm;const A=[],B=[];for(let t=0;t<=180;t+=2){A.push([t,dL(st.M,t,n)]);B.push([t,dL(st.M,t,n2)])}
+ const ymax=Math.max(6,Math.ceil(dL(st.M,0,Math.max(n,n2))/3)*3),ymin=Math.min(-6,Math.floor(dL(st.M,180,Math.max(n,n2))/3)*3);
+ lineChart($('dir'),{x:[0,180],y:[ymin,ymax],xl:'angle from direction of motion θ (°)',yl:'level change (dB)',series:[{pts:B,col:css('--gr'),w:1.8,dash:'5 4'},{pts:A,col:css('--cy')}],vl:[{x:st.th,col:css('--am'),label:'observer'}],hl:[{y:0,col:css('--gr')}],marks:[{x:st.th,y:dL(st.M,st.th,n),col:css('--am')}]});
+ const D=1/(1-st.M*Math.cos(a));let l=dL(st.M,st.th,n);if(Math.abs(l)<0.05)l=0;
+ kpis([[fmt(st.f0*D,0)+' Hz','frequency heard'],[(D>=1?'+':'')+fmt(100*(D-1),1)+' %','Doppler shift'],[(l>=0?'+':'')+fmt(l,1)+' dB','level change'],[fmt(dL(st.M,0,n)-dL(st.M,180,n),1)+' dB','front minus back'],[fmt(st.f0/(1-st.M),0)+' / '+fmt(st.f0/(1+st.M),0)+' Hz','pitch ahead / behind'],[fmt(st.M*343,0)+' m/s','source speed (c = 343 m/s)']]);
+ msg(st.M<0.05?'Almost at rest: the wavefronts are concentric and every observer hears the same thing.':st.th<90?`Ahead of the source: crests arrive ${fmt(100*(D-1),0)} % more often and the sound is ${fmt(l,1)} dB louder than from the same source at rest.`:st.th>90?`Behind the source: the pitch drops by ${fmt(100*(1-D),0)} % and the level by ${fmt(-l,1)} dB.`:'Exactly sideways (90°): no Doppler shift and no amplification, even though the source moves.',false)}
+presets([
+ {k:'car',n:'Car passing (M 0.08)',s:{M:0.08,th:20,f0:500,src:'mono'},w:'At motorway speed the pitch shift is the familiar "neee-ooow" of a passing car (about ±8 %), but the level hardly changes: convective amplification needs higher Mach numbers.'},
+ {k:'tip',n:'Rotor blade tip (M 0.6)',s:{M:0.6,th:10,f0:200,src:'dip'},w:'A blade tip near M 0.6 approaching the observer: the pitch is more than doubled and the dipole level rises by over 20 dB. This is why rotor noise is so directional and why tip speed matters so much.'},
+ {k:'side',n:'Sideways observer',s:{th:90},w:'At 90° the source moves neither towards nor away from you at the moment of emission: no Doppler shift, no amplification.'},
+ {k:'back',n:'Behind the source',s:{th:180},w:'Behind the source the crests are stretched: lower pitch and lower level. Compare the front-minus-back number for monopole and dipole.'},
+ {k:'m3',n:'Helicopter (M 0.3)',s:{M:0.3,th:30,f0:500,src:'dip',nd:3},w:'At M 0.3 a dipole 30° ahead of the source is about 8 dB louder and 35 % higher in pitch than the same source at rest; straight behind it, about 7 dB quieter. Doubling the speed more than doubles the level change.'}]);
+sync();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>

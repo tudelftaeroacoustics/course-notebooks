@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAA cost planner</title>
+<meta name="claude:search" content="Interactive planner that estimates the grid size, time step, simulation time and CPU hours of a computational aeroacoustics simulation from the highest frequency, flow speed, object size and solver type.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<style>
+/* AE-CM01p 2027 · 3.4 Final assignment (also linked from 4.1) · explorer cm-caa-cost-planner */
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--panel:light-dark(#f2f8fb,#12233a);--ink:light-dark(#0c2340,#e6eef6);--mute:light-dark(#4f6178,#9fb2c8);--line:light-dark(#d3e2ec,#25405f);--cy:#00a6d6;--nv:light-dark(#0c2340,#cfe3f5);--rd:#e03c31;--am:#f0a500;--gr:#6d7f96;--ok:#1a7f37}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,Arial,system-ui,sans-serif}
+h1,h2,h3{font-family:"Roboto Condensed",Arial,sans-serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(26px,4vw,40px)}h3{font-size:19px}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:76ch;color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,300px);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:14px}
+.fig{width:100%;height:320px;display:block}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--cy);height:26px}
+select{font:14px Roboto,Arial,sans-serif;width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:500 14px Roboto,Arial,sans-serif;border:1px solid var(--cy);background:transparent;color:var(--ink);border-radius:6px;padding:7px 10px;min-height:38px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--cy);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.small{font-size:13.5px;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.kpi div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font:700 22px "Roboto Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--nv);font-family:"Roboto Condensed",Arial,sans-serif;font-size:15px}
+.msg{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--cy);background:var(--panel);border-radius:0 8px 8px 0}
+.msg.warn{border-left-color:var(--rd)}
+details{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--nv)}
+.tw{overflow-x:auto}
+.note{max-width:90ch;font-size:14px;color:var(--mute);background:var(--panel);border-left:4px solid var(--am);border-radius:0 8px 8px 0;padding:8px 12px;margin:-4px 0 16px}
+
+
+</style></head>
+<body>
+<section class="band"><div class="wrap">
+
+<h1>CAA cost planner</h1>
+<p class="lead">Before you run a simulation, estimate what it costs. The highest frequency you want and the smallest flow scale you must resolve set the grid; the speed of sound sets the time step; the lowest frequency and the number of averages set how long you must run. Change one thing and see which of these drives the bill.</p>
+<p class="note"><b>Model used:</b> a back-of-the-envelope count, not a mesher. The finest cells sit in a cube around the object; each coarser level doubles the cell size and the cube size, until the cells reach the acoustic size \(c/(f_{max}\,\mathrm{PPW})\). That size is kept up to the FW-H integration surface, which carries the sound to the far field; outside it the grid keeps coarsening to the domain edge. Explicit time stepping set by the finest cell: acoustic CFL for a compressible finite-volume solver, \(\Delta t = \Delta x/(\sqrt3\,c)\) with time-step halving per level for the Lattice Boltzmann method. Sampling time from Welch averaging with 50 % overlap. The speed per core is an assumption: real codes and machines differ by a factor 3 to 10. Use it to compare options and to check the order of magnitude of your own estimate.</p>
+<div class="grid">
+  <div class="card">
+    <h3>Where the cells are</h3>
+    <svg class="fig" id="cells" role="img" aria-label="Cells per refinement level"></svg>
+    <p class="small">Bars: cells per level, from the finest (near the object, cyan) through the acoustic region inside the FW-H surface (amber) to the coarse outer domain with the sponge (grey). For Lattice Boltzmann, the darker bars count cells weighted by how often they are updated.</p>
+  </div>
+  <div class="card">
+    <h3>Where the time goes</h3>
+    <div id="budget"></div>
+    <p class="small" id="tnote"></p>
+  </div>
+  <div class="card ctl" id="ctl"></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h3>Estimate</h3>
+  <div class="kpi" id="kpi"></div>
+  <p class="msg" id="msg"></p>
+  <h3 style="margin-top:14px">Things to try</h3>
+  <div class="pre" id="pre"></div>
+  <p class="small" id="why"></p>
+</div>
+<details>
+<summary>The estimate in five steps</summary>
+<ol>
+<li><b>Finest cell</b> \(\Delta x_0 = D/n_D\), with \(n_D\) cells per object length (about 50 to 100 for the main flow, 200 or more for shear and boundary layers, as in "Back to the jet example").</li>
+<li><b>Acoustic cell</b> \(\Delta x_{ac} = c/(f_{max}\,\mathrm{PPW})\). Levels between them: \(\Delta x_k = 2^k \Delta x_0\) up to \(\Delta x_{ac}\). The acoustic size is kept up to the FW-H surface; beyond it cells keep doubling. Level \(k\) fills a cube of side \(a D\,2^k\) minus the finer cube inside it, so each level holds about \(\tfrac78 (a\,n_D)^3\) cells.</li>
+<li><b>Time step</b>: finite volume \(\Delta t = \mathrm{CFL}\,\Delta x_0/(U+c)\), all cells every step. Lattice Boltzmann \(\Delta t = \Delta x_0/(\sqrt3\,c)\); level \(k\) is updated every \(2^k\) steps, so the cost counts \(\sum_k N_k/2^k\) "fine-equivalent" cells (as in Table 2 of the landing-gear case).</li>
+<li><b>Physical time</b>: a transient of \(n_{flow}\) flow passes over \(D\), then sampling \(T_s = (N_{avg}+1)/(2\Delta f)\) for \(N_{avg}\) Welch blocks with 50 % overlap at resolution \(\Delta f\).</li>
+<li><b>Cost</b>: cell updates \(=\) steps \(\times\) (fine-equivalent) cells; CPU hours \(=\) updates \(/\) (updates per core per second) \(/ 3600\).</li>
+</ol>
+</details>
+<details>
+<summary>What the planner leaves out</summary>
+<p class="small">Real meshes follow the surfaces (thin shells, wake boxes, FW-H surfaces), not cubes; wall models, implicit time stepping, local time stepping in finite-volume codes, memory, input/output and post-processing time are not counted. The landing-gear preset uses the 3.3 numbers (wheel diameter 0.15 m implied by 176 voxels per D at 0.85 mm, 353 voxels per D for the fine grid, 34.7 m/s, 0.60 s transient, 0.49 s sampling); the rest are illustrative.</p>
+</details>
+
+</div></section>
+<script>
+
+const $=id=>document.getElementById(id);
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function svgEl(t,a,p){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function txt(svg,x,y,s,o={}){const t=svgEl('text',Object.assign({x,y,'font-size':12,fill:css('--ink')},o),svg);t.textContent=s;return t}
+function nice(lo,hi,n=5){const span=hi-lo||1;const st0=span/n;const p=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0);const a=Math.ceil(lo/st-1e-9)*st;const o=[];for(let v=a;v<=hi+1e-9*st;v+=st)o.push(+v.toPrecision(10));return o}
+/* lineChart(svg,{x:[lo,hi],y:[lo,hi],xl,yl,series:[{pts,col,w,dash,fill}],marks:[{x,y,col,r}],vl:[{x,col,label}],hl:[{y,col,label}],xd,yd}) */
+function lineChart(svg,o){
+  svg.innerHTML='';const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const m={l:58,r:14,t:12,b:40};const [x0,x1]=o.x,[y0,y1]=o.y;
+  const X=x=>m.l+(W-m.l-m.r)*(x-x0)/(x1-x0),Y=y=>m.t+(H-m.t-m.b)*(1-(y-y0)/(y1-y0));
+  const ink=css('--mute'),line=css('--line');
+  for(const y of nice(y0,y1)){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(y),y2:Y(y),stroke:line},svg);txt(svg,m.l-6,Y(y)+4,fmt(y,o.yd||0),{'text-anchor':'end',fill:ink})}
+  for(const x of nice(x0,x1,6)){txt(svg,X(x),H-m.b+16,fmt(x,o.xd||0),{'text-anchor':'middle',fill:ink})}
+  txt(svg,(W+m.l-m.r)/2,H-4,o.xl,{'text-anchor':'middle','font-size':12.5,fill:ink});
+  txt(svg,12,(H-m.b+m.t)/2,o.yl,{'text-anchor':'middle','font-size':12.5,fill:ink,transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+  const clip=(y)=>Math.max(m.t-2,Math.min(H-m.b+2,y));
+  for(const h of o.hl||[]){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),stroke:h.col||css('--rd'),'stroke-dasharray':'5 4','stroke-width':1.5},svg);if(h.label)txt(svg,W-m.r-4,Y(h.y)-5,h.label,{'text-anchor':'end',fill:h.col||css('--rd'),'font-size':11.5})}
+  for(const v of o.vl||[]){svgEl('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.col||css('--nv'),'stroke-dasharray':'4 4','stroke-width':1.5,opacity:.75},svg);if(v.label){const e=X(v.x)>W-90;txt(svg,X(v.x)+(e?-4:4),m.t+12,v.label,{fill:v.col||css('--nv'),'font-size':11.5,'text-anchor':e?'end':'start'})}}
+  for(const s of o.series){if(!s.pts.length)continue;const d='M'+s.pts.map(p=>X(p[0]).toFixed(1)+','+clip(Y(p[1])).toFixed(1)).join('L');
+    if(s.fill)svgEl('path',{d:d+`L${X(s.pts[s.pts.length-1][0])},${Y(Math.max(y0,0))}L${X(s.pts[0][0])},${Y(Math.max(y0,0))}Z`,fill:s.fill,opacity:.18},svg);
+    svgEl('path',{d,fill:'none',stroke:s.col,'stroke-width':s.w||2.5,'stroke-dasharray':s.dash||'','stroke-linejoin':'round'},svg)}
+  for(const k of o.marks||[])svgEl('circle',{cx:X(k.x),cy:clip(Y(k.y)),r:k.r||5.5,fill:k.col,stroke:'#fff','stroke-width':1.5},svg);
+  return {X,Y,W,H,m};
+}
+
+const st={};
+function ctlBuild(spec){ // spec: [{k,type:'sel'|'rng',lab,opts|min,max,step,fmt}]
+  $('ctl').innerHTML='<h3>Settings</h3>'+spec.map(s=>s.type==='sel'?`<label for="${s.k}">${s.lab}</label><select id="${s.k}">${s.opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`:s.type==='h'?`<p class="small" style="margin:12px 0 0;font-weight:500;color:var(--nv)">${s.lab}</p>`:`<label>${s.lab}<output id="o_${s.k}"></output></label><input type="range" id="${s.k}" min="${s.min}" max="${s.max}" step="${s.step}">`).join('');
+  for(const s of spec){if(s.type==='h')continue;const e=$(s.k);e[s.type==='sel'?'onchange':'oninput']=()=>{st[s.k]=s.type==='sel'?e.value:(s.tr?s.tr(+e.value):+e.value);sync()}}
+  window._spec=spec}
+function sync(){for(const s of _spec){if(s.type==='h')continue;const e=$(s.k);e.value=s.type==='sel'?st[s.k]:(s.inv?s.inv(st[s.k]):st[s.k]);const o=$('o_'+s.k);if(o)o.textContent=s.f?s.f(st[s.k]):st[s.k]}draw()}
+function presets(P){$('pre').innerHTML=P.map(p=>`<button data-k="${p.k}" aria-pressed="false">${p.n}</button>`).join('');
+  document.querySelectorAll('#pre button').forEach(b=>b.onclick=()=>{const p=P.find(q=>q.k===b.dataset.k);Object.assign(st,typeof p.s==="function"?p.s(st):p.s);$('why').textContent=p.w;sync();document.querySelectorAll('#pre button').forEach(x=>x.setAttribute('aria-pressed',x===b))})}
+function kpis(arr){$('kpi').innerHTML=arr.map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('')}
+function msg(t,warn){$('msg').textContent=t;$('msg').className='msg'+(warn?' warn':'')}
+addEventListener('resize',()=>draw());
+
+const C0=343;
+Object.assign(st,{sol:'lbm',D:0.5,U:30,fmax:4000,ppw:16,nD:200,a:1,fwh:3,dom:40,cfl:0.5,nflow:20,df:20,nav:20,thr:1.5e6,cores:512});
+const L2=x=>Math.round(Math.log10(x)*100)/100, P10=v=>Math.pow(10,v);
+ctlBuild([
+ {k:'sol',type:'sel',lab:'Solver',opts:[['lbm','Lattice Boltzmann (explicit, level time-stepping)'],['fv','Compressible finite volume (explicit)']]},
+ {type:'h',lab:'Object and flow'},
+ {k:'D',type:'rng',lab:'Object length D (m)',min:0.05,max:2,step:0.01},
+ {k:'U',type:'rng',lab:'Flow speed U (m/s)',min:1,max:120,step:0.5},
+ {type:'h',lab:'Grid'},
+ {k:'fmax',type:'rng',lab:'Highest frequency (Hz)',min:200,max:20000,step:100},
+ {k:'ppw',type:'rng',lab:'Points per wavelength',min:6,max:30,step:1},
+ {k:'nD',type:'rng',lab:'Finest cells per D',min:25,max:800,step:5},
+ {k:'a',type:'rng',lab:'Finest box size (× D)',min:0.5,max:3,step:0.1},
+ {k:'fwh',type:'rng',lab:'FW-H surface box (× D)',min:1,max:20,step:0.5},
+ {k:'dom',type:'rng',lab:'Domain size (× D)',min:4,max:200,step:1},
+ {type:'h',lab:'Time'},
+ {k:'cfl',type:'rng',lab:'CFL (finite volume)',min:0.1,max:2,step:0.05},
+ {k:'nflow',type:'rng',lab:'Transient (flow passes over D)',min:2,max:200,step:1},
+ {k:'df',type:'rng',lab:'Frequency resolution Δf (Hz)',min:2,max:200,step:1},
+ {k:'nav',type:'rng',lab:'Averages (Welch blocks)',min:1,max:100,step:1},
+ {type:'h',lab:'Computer'},
+ {k:'thr',type:'rng',lab:'Cell updates per core per s',min:4,max:7,step:0.05,tr:P10,inv:L2,f:v=>fmt(v/1e6,2)+' M'},
+ {k:'cores',type:'rng',lab:'Cores',min:16,max:8192,step:16}]);
+const big=v=>v>=1e9?fmt(v/1e9,2)+' bn':v>=1e6?fmt(v/1e6,1)+' M':v>=1e3?fmt(v/1e3,1)+' k':fmt(v,0);
+function plan(){const s=st;const dx0=s.D/s.nD,dxa=C0/(s.fmax*s.ppw);const lv=[];let k=0,dx=dx0,box=s.a*s.D,inner=0;const fw=Math.max(s.fwh*s.D,box),dom=Math.max(s.dom*s.D,fw);
+ while(dx*2<=dxa&&box<fw&&k<30){lv.push({k,dx,n:Math.pow(box/dx,3)-Math.pow(inner/dx,3),box});inner=box;k++;dx*=2;box*=2}
+ lv.push({k,dx,n:Math.max(0,Math.pow(fw/dx,3)-Math.pow(inner/dx,3)),box:fw,ac:true});inner=fw;k++;dx*=2;box=2*fw;
+ while(inner<dom&&k<40){const b=Math.min(box,dom);lv.push({k,dx,n:Math.max(0,Math.pow(b/dx,3)-Math.pow(inner/dx,3)),box:b,far:true});inner=b;k++;dx*=2;box*=2}
+ const lbm=s.sol==='lbm';const dt=lbm?dx0/(Math.sqrt(3)*C0):s.cfl*dx0/(s.U+C0);
+ const N=lv.reduce((a,l)=>a+l.n,0),Neq=lbm?lv.reduce((a,l)=>a+l.n/Math.pow(2,l.k),0):N;
+ const Ttr=s.nflow*s.D/s.U,Ts=(s.nav+1)/(2*s.df),T=Ttr+Ts,steps=T/dt,upd=steps*Neq,cpuh=upd/s.thr/3600,wall=cpuh/s.cores;
+ return {dx0,dxa,lv,dt,N,Neq,Ttr,Ts,T,steps,upd,cpuh,wall,lbm,acOK:dx0<=dxa,nac:lv.filter(l=>!l.ac&&!l.far).length}}
+function draw(){const p=plan();const svg=$('cells');const W=svg.clientWidth||600,H=svg.clientHeight||320;svg.innerHTML='';svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const m={l:58,r:10,t:14,b:46};const n=p.lv.length;const bw=(W-m.l-m.r)/n;const mx=Math.max(...p.lv.map(l=>l.n),1);const lmax=Math.ceil(Math.log10(mx)),lmin=Math.max(0,lmax-6);
+ const Y=v=>m.t+(H-m.t-m.b)*(1-(Math.log10(Math.max(v,Math.pow(10,lmin)))-lmin)/(lmax-lmin));
+ for(let e=lmin;e<=lmax;e++){svgEl('line',{x1:m.l,x2:W-m.r,y1:Y(Math.pow(10,e)),y2:Y(Math.pow(10,e)),stroke:css('--line')},svg);txt(svg,m.l-6,Y(Math.pow(10,e))+4,'1e'+e,{'text-anchor':'end',fill:css('--mute')})}
+ p.lv.forEach((l,i)=>{const x=m.l+i*bw+bw*0.12,w=bw*0.76;svgEl('rect',{x,y:Y(l.n),width:w,height:H-m.b-Y(l.n),fill:l.ac?css('--am'):l.far?css('--gr'):css('--cy'),opacity:.55},svg);if(p.lbm){const e=l.n/Math.pow(2,l.k);svgEl('rect',{x:x+w*0.2,y:Y(e),width:w*0.6,height:H-m.b-Y(e),fill:l.ac?css('--am'):l.far?css('--gr'):css('--cy')},svg)}
+  txt(svg,x+w/2,H-m.b+15,l.ac?'FW-H':l.far?'out':'L'+l.k,{'text-anchor':'middle',fill:css('--mute'),'font-size':11});txt(svg,x+w/2,H-m.b+29,fmt(l.dx*1000,l.dx<0.01?2:1)+' mm',{'text-anchor':'middle',fill:css('--mute'),'font-size':10})});
+ txt(svg,12,(H-m.b+m.t)/2,'cells',{'text-anchor':'middle',fill:css('--mute'),transform:`rotate(-90 12 ${(H-m.b+m.t)/2})`});
+ const parts=[['Transient',p.Ttr],['Sampling',p.Ts]];$('budget').innerHTML=parts.map(q=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${q[0]}</span><span>${fmt(q[1],3)} s · ${big(q[1]/p.dt)} steps</span></div><div style="height:14px;background:var(--line);border-radius:7px"><div style="height:14px;border-radius:7px;width:${100*q[1]/p.T}%;background:${q[0]==='Sampling'?'var(--am)':'var(--cy)'}"></div></div></div>`).join('');
+ $('tnote').textContent=`Time step ${fmt(p.dt*1e6,3)} µs (${p.lbm?'Lattice Boltzmann, set by the finest cell and c':'acoustic CFL on the finest cell'}). Lowest frequency you can resolve with Δf = ${st.df} Hz: about ${st.df} Hz; each Welch block lasts ${fmt(1/st.df,3)} s.`;
+ kpis([[big(p.N),'cells'+(p.lbm?' ('+big(p.Neq)+' fine-equivalent)':'')],[fmt(p.dx0*1000,2)+' mm','finest cell'],[fmt(p.dxa*1000,1)+' mm','acoustic cell needed'],[big(p.steps),'time steps (finest level)'],[big(p.cpuh),'CPU hours'],[p.wall<48?fmt(p.wall,1)+' h':fmt(p.wall/24,1)+' days','wall-clock on '+st.cores+' cores']]);
+ const share=p.Ts/p.T;let t=`${p.nac} level(s) between the finest cell and the acoustic cell (${fmt(p.lv.find(l=>l.ac).dx*1000,1)} mm, used up to the FW-H surface); beyond it the grid coarsens to the domain edge.`;
+ if(!p.acOK)t+=' The finest cell is already coarser than the acoustic cell: the near-field grid cannot carry your highest frequency. Raise the cells per D or lower f_max.';
+ else if(share>0.6)t+=' Most of the cost is sampling time: a finer frequency resolution or more averages cost more than the transient.';
+ else t+=' Most of the cost is the transient: check whether fewer flow passes, or starting from a coarse-grid solution as in the landing-gear case, would do.';
+ msg(t,!p.acOK||p.wall>24*14)}
+presets([
+ {k:'base',n:'Start again',s:{sol:'lbm',D:0.5,U:30,fmax:4000,ppw:16,nD:200,a:1,fwh:3,dom:40,cfl:0.5,nflow:20,df:20,nav:20,thr:1.5e6,cores:512},w:'A generic object of 0.5 m at 30 m/s, analysed up to 4 kHz.'},
+ {k:'lg',n:'Landing gear (3.3)',s:{sol:'lbm',D:0.15,U:34.7,fmax:5000,ppw:16,nD:353,a:1,fwh:3,dom:100,nflow:140*0.15/0.15,df:20,nav:19,thr:1.5e6,cores:1024},w:'The fine landing-gear grid: 353 voxels per wheel diameter, 0.60 s transient (about 140 wheel diameters) and about 0.49 s of sampling. Compare the fine-equivalent cell count with Table 2 of the set-up unit (96.9 million).'},
+ {k:'fmax',n:'Double f_max',s:q=>({fmax:Math.min(20000,2*q.fmax)}),w:'Doubling the highest frequency halves the acoustic cell size, so the region inside the FW-H surface needs up to 8 times more cells. The finest cells near the object do not change, because there the flow sets the size. If those cells are already fine enough for the new frequency, nothing changes at all.'},
+ {k:'df',n:'Finer Δf',s:q=>({df:Math.max(2,Math.round(q.df/4))}),w:'A 4 times finer frequency resolution needs 4 times longer blocks, so the sampling time and the cost grow almost 4 times. Low frequencies are expensive.'},
+ {k:'fv',n:'Finite volume instead',s:{sol:'fv',cfl:0.8,thr:2e5},w:'A finite-volume solver here updates every cell at the finest time step, so coarse cells cost as much as fine ones, and one cell update costs more (speed per core set to 0.2 M, an assumption). Codes with local time stepping or implicit schemes do better than this.'},
+ {k:'bl',n:'Resolve the boundary layer',s:q=>({nD:Math.min(800,4*q.nD)}),w:'Four times more cells per D makes every near-object level 64 times larger and the time step 4 times smaller. Wall models exist because of this.'}]);
+sync();
+
+</script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</body>
+</html>
